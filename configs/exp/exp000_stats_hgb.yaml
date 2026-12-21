@@ -1,0 +1,23 @@
+# Per-sequence summary statistics + gradient boosting, with two models:
+#   imu  : trained on IMU features only (used when thermopile / ToF data are missing)
+#   full : trained on IMU + thermopile + ToF features
+# At inference the IMU-only model is used for any sequence whose thermopile and ToF columns
+# are all missing, which is how half of the hidden test set is recorded.
+# Not meant to score well: it exercises load -> features -> CV -> metric -> logging -> predict.
+experiment:
+  name: exp000_stats_hgb
+  description: Per-sequence stats (whole sequence and gesture phase) + HistGradientBoosting, IMU/full routing
+
+features:
+  name: sequence_stats
+  stats: [mean, std, min, max, first, last]
+  gesture_phase_stats: true   # also summarize only the rows whose phase is "Gesture"
+  imu_magnitude: true         # add |acc| as a channel
+
+model:
+  type: hgb
+  params:
+    max_iter: 300
+    learning_rate: 0.05
+    max_leaf_nodes: 31
+    l2_regularization: 1.0

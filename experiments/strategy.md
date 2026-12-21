@@ -1,0 +1,35 @@
+# Strategy notes: CMI - Detect Behavior with Sensor Data
+
+Plan, decisions, and what worked / did not. Aggregate numbers only: no subject or sequence ids.
+
+## The task in short
+
+- One label per sequence: which of 18 gestures (8 BFRB-like "Target", 10 "Non-Target").
+  A sequence is Transition -> Pause -> Gesture (the `behavior` column marks the phase per row).
+- Sensors: IMU (acc, rot), 5 thermopiles (`thm_*`), 5 time-of-flight sensors with 64 pixels each
+  (`tof_*_v*`, -1 = no response). Some sequences have sensor dropouts.
+- Hidden test: about 3,500 sequences; half have thermopile/ToF columns present but all null.
+- Metric: mean of binary F1 (Target vs Non-Target) and macro F1 over gestures with all
+  Non-Target gestures collapsed into one class.
+- Submission: offline Kaggle notebook using the evaluation API (one sequence at a time), 9 hours.
+
+## Decisions
+
+- Folds grouped by subject, stratified by gesture.
+- Two models: IMU-only and all-sensor; route by whether thermopile/ToF data are present.
+  Track `cv_imu`, `cv_full` and `cv_mixed` (the leaderboard setting).
+
+## Status
+
+- [x] Scaffold: config, CLI, metric, CV split, baseline with IMU/full routing, synthetic tests
+- [ ] Download data; confirm column names and phase labels against `configs/base.yaml`
+- [ ] `cmi split`; record fold sizes here
+- [ ] exp000 end to end; first late submission to confirm the evaluation API wrapper
+- [ ] Read the top public solutions and pick a main approach
+
+## Ideas backlog
+
+- Sequence models (1D CNN / GRU) on the gesture phase; IMU-only branch + optional extra-sensor branch
+- Gravity removal and world-frame acceleration from the orientation quaternion
+- Handedness and demographics (`train_demographics.csv`) as features
+- Train the IMU model with extra-sensor dropout instead of a separate model

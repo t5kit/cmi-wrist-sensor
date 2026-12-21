@@ -1,0 +1,33 @@
+# Competition-wide settings (files, columns, metric, CV). Do not change per experiment.
+competition:
+  kaggle_slug: cmi-detect-behavior-with-sensor-data
+  train_csv: train.csv
+  train_demographics_csv: train_demographics.csv
+  test_csv: test.csv
+  test_demographics_csv: test_demographics.csv
+
+columns:
+  sequence_id: sequence_id
+  subject: subject
+  order: sequence_counter
+  target: gesture
+  sequence_type: sequence_type   # "Target" (BFRB-like) / "Non-Target"
+  phase: behavior                # Transition / Pause / Gesture, per row
+  # Sensor column groups, matched by prefix.
+  imu_prefixes: [acc_, rot_]
+  thm_prefix: thm_
+  tof_prefix: tof_
+  tof_no_response: -1            # value a ToF pixel reports when nothing is detected
+
+metric:
+  # Mean of (1) binary F1 on target vs non-target and (2) macro F1 over gestures where all
+  # non-target gestures are collapsed into one "non_target" class.
+  name: cmi_f1
+  non_target_label: non_target
+  higher_is_better: true
+
+cv:
+  # Sequences of one subject never span train and validation; folds keep the class balance.
+  n_splits: 5
+  seed: 42
+  folds_file: folds.csv   # created under paths.processed_root; never regenerate once created
