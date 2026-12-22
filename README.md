@@ -49,9 +49,12 @@ uv run cmi results
 
 Heavy steps can run on Kaggle instead (a private CPU notebook without internet; the package is
 embedded in the job script, and the folds are rebuilt there and checked against the local
-`folds.csv` by hash, so neither the data nor the folds leave Kaggle or this machine):
+`folds.csv` by hash, so neither the data nor the folds leave Kaggle or this machine). The job
+uses the same library versions as this machine, so folds and models match a local run:
 
 ```bash
+uv run cmi kaggle deps   --exp exp000   # once (and after upgrading libraries): pinned wheels
+                                        # from PyPI -> private Kaggle dataset
 uv run cmi kaggle push   --exp exp000   # build kaggle_jobs/<exp>/ and run it on Kaggle
 uv run cmi kaggle status --exp exp000
 uv run cmi kaggle fetch  --exp exp000   # model -> outputs/<exp>/, CV result -> results.jsonl

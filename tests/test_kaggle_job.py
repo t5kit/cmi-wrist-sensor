@@ -31,6 +31,7 @@ def test_metadata_is_private_cpu_and_offline(built_job):
     assert meta["enable_gpu"] is False and meta["enable_tpu"] is False
     assert meta["enable_internet"] is False
     assert meta["competition_sources"] == ["cmi-detect-behavior-with-sensor-data"]
+    assert meta["dataset_sources"] == ["someone/cmi-wrist-sensor-deps"]
 
 
 def test_job_script_runs_and_its_output_imports(built_job, fake_env):

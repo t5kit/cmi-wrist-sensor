@@ -1,12 +1,16 @@
 """Run the heavy steps (preprocess, train) as a private Kaggle notebook instead of locally.
 
+  cmi kaggle deps   --exp exp000   upload this machine's library versions as a private dataset
   cmi kaggle build  --exp exp000   write kaggle_jobs/<exp>/ (job script + kernel-metadata.json)
   cmi kaggle push   --exp exp000   build, then upload and run it (CPU, private, no internet)
   cmi kaggle status --exp exp000   show the run state
   cmi kaggle fetch  --exp exp000   download model.joblib to outputs/<exp>/ and log the CV result
 
-The package travels inside the job script as a base64-encoded wheel, so nothing but the script
-is uploaded. The CV folds are rebuilt on Kaggle with the same seed and compared with the local
+The package travels inside the job script as a base64-encoded wheel. Its dependencies are pinned
+to the versions installed locally: `deps` downloads those public wheels from PyPI for Kaggle's
+Python and uploads them as a private dataset, and the job installs them into its own folder
+(the Kaggle image is left untouched). The job stops if any version differs. This keeps the folds
+and the saved models identical to a local run. The CV folds are rebuilt on Kaggle with the same seed and compared with the local
 folds.csv by SHA-256: only the hash leaves this machine, never the folds. If they differ (for
 example a different scikit-learn version), the job stops instead of reporting a CV score that
 is not comparable.
@@ -31,6 +35,14 @@ from cmi_wrist_sensor.config import Config
 from cmi_wrist_sensor.tracking import DEFAULT_RESULTS, _git
 
 JOBS_ROOT = Path("kaggle_jobs")
+DEPS_DIR = JOBS_ROOT / "_deps"
+DEPS_SLUG = "cmi-wrist-sensor-deps"
+PINS_FILE = "cmi-deps-pins.txt"  # also how the job finds the dataset under /kaggle/input
+# Libraries whose versions must match the local environment (others follow from them).
+PINNED = ["scikit-learn", "numpy", "scipy", "pandas", "joblib", "threadpoolctl", "pyyaml"]
+# The Kaggle image (checked with a probe job): CPython 3.13 on x86_64 Linux.
+KAGGLE_PYTHON = "3.13"
+KAGGLE_PLATFORMS = ["manylinux_2_28_x86_64", "manylinux_2_17_x86_64", "manylinux2014_x86_64"]
 SCRIPT_NAME = "job.py"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -46,6 +58,7 @@ import sys
 from pathlib import Path
 
 EXP = {exp!r}
+PINS = {pins!r}
 WHEEL_NAME = {wheel_name!r}
 FOLDS_SHA256 = {folds_sha256!r}
 WHEEL_B64 = {wheel_b64!r}
@@ -56,11 +69,25 @@ env.setdefault("CMI_PROCESSED_ROOT", str(work / "processed"))
 env.setdefault("CMI_OUTPUT_ROOT", str(work / "outputs"))
 
 if not os.environ.get("CMI_JOB_SKIP_INSTALL"):
+    found = sorted(Path("/kaggle/input").glob("**/{pins_file}"))
+    if not found:
+        raise SystemExit("dependency dataset not attached; run `cmi kaggle deps` first")
+    deps = work / "_deps"
+    pip = [sys.executable, "-m", "pip", "install", "--no-index", "--quiet", "--target", str(deps)]
+    subprocess.run([*pip, "--find-links", str(found[0].parent), *PINS], check=True)
     wheel = work / WHEEL_NAME
     wheel.write_bytes(base64.b64decode(WHEEL_B64))
-    pip = [sys.executable, "-m", "pip", "install", "--no-index", "--no-deps", "--quiet"]
-    subprocess.run([*pip, str(wheel)], check=True)
+    subprocess.run([*pip, "--no-deps", str(wheel)], check=True)
     wheel.unlink()
+    env["PYTHONPATH"] = os.pathsep.join([str(deps), env.get("PYTHONPATH", "")]).strip(os.pathsep)
+
+check = "from importlib.metadata import version as v; import sys; print(*[v(p.split('==')[0]) for p in sys.argv[1:]])"
+got = subprocess.run(
+    [sys.executable, "-c", check, *PINS], check=True, env=env, capture_output=True, text=True
+).stdout.split()
+want = [p.split("==")[1] for p in PINS]
+if got != want:
+    raise SystemExit(f"library versions differ from the local run: {{got}} != {{want}}")
 
 
 def cmi(*args):
@@ -75,6 +102,7 @@ if hashlib.sha256(folds.read_bytes()).hexdigest() != FOLDS_SHA256:
 cmi("preprocess", "--exp", EXP)
 cmi("train", "--exp", EXP)
 shutil.rmtree(env["CMI_PROCESSED_ROOT"])  # feature caches and folds are not needed as output
+shutil.rmtree(work / "_deps", ignore_errors=True)
 '''
 
 
@@ -104,6 +132,44 @@ def kernel_id(cfg: Config) -> str:
     return f"{kaggle_username()}/{kernel_slug(cfg)}"
 
 
+def local_pins() -> list[str]:
+    from importlib.metadata import version
+
+    return [f"{p}=={version(p)}" for p in PINNED]
+
+
+def deps_dataset_id() -> str:
+    return f"{kaggle_username()}/{DEPS_SLUG}"
+
+
+def build_deps() -> Path:
+    """Download the pinned wheels (public, from PyPI) for Kaggle's Python into kaggle_jobs/_deps."""
+    if DEPS_DIR.exists():
+        shutil.rmtree(DEPS_DIR)
+    DEPS_DIR.mkdir(parents=True)
+    pins = local_pins()
+    (DEPS_DIR / PINS_FILE).write_text("\n".join(pins) + "\n", encoding="utf-8")
+    cmd = ["uvx", "--from", "pip", "pip", "download", "--quiet", "--dest", str(DEPS_DIR)]
+    cmd += ["--only-binary=:all:", "--python-version", KAGGLE_PYTHON, "--implementation", "cp"]
+    cmd += ["--abi", "cp" + KAGGLE_PYTHON.replace(".", "")]
+    for plat in KAGGLE_PLATFORMS:
+        cmd += ["--platform", plat]
+    subprocess.run([*cmd, *pins], check=True)
+    meta = {"id": deps_dataset_id(), "title": DEPS_SLUG, "licenses": [{"name": "other"}]}
+    (DEPS_DIR / "dataset-metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    print(f"[kaggle] {len(list(DEPS_DIR.glob('*.whl')))} wheels for: {' '.join(pins)}")
+    return DEPS_DIR
+
+
+def push_deps() -> int:
+    """Create the private dataset, or add a version if it exists."""
+    out = build_deps()
+    exists = _kaggle_quiet("datasets", "status", deps_dataset_id()) == 0
+    if exists:
+        return _kaggle("datasets", "version", "-p", str(out), "-m", "pinned deps", "-r", "skip")
+    return _kaggle("datasets", "create", "-p", str(out))  # private unless --public is given
+
+
 def build_wheel(out_dir: Path) -> Path:
     cmd = ["uv", "build", "--wheel", "--quiet", "--out-dir", str(out_dir), str(REPO_ROOT)]
     subprocess.run(cmd, check=True)
@@ -120,6 +186,8 @@ def build_job(cfg: Config, exp_arg: str, *, wheel: Path | None = None) -> Path:
         wheel = wheel or build_wheel(Path(tmp))
         script = SCRIPT_TEMPLATE.format(
             exp=exp_arg,
+            pins=local_pins(),
+            pins_file=PINS_FILE,
             wheel_name=wheel.name,
             folds_sha256=hashlib.sha256(cfg.folds_csv.read_bytes()).hexdigest(),
             wheel_b64=base64.b64encode(wheel.read_bytes()).decode("ascii"),
@@ -136,7 +204,7 @@ def build_job(cfg: Config, exp_arg: str, *, wheel: Path | None = None) -> Path:
         "enable_tpu": False,
         "enable_internet": False,
         "competition_sources": [cfg["competition"]["kaggle_slug"]],
-        "dataset_sources": [],
+        "dataset_sources": [deps_dataset_id()],
         "kernel_sources": [],
     }
     (out / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
@@ -149,6 +217,11 @@ def build_job(cfg: Config, exp_arg: str, *, wheel: Path | None = None) -> Path:
 
 def _kaggle(*args: str) -> int:
     return subprocess.run([sys.executable, "-m", "kaggle", *args], check=False).returncode
+
+
+def _kaggle_quiet(*args: str) -> int:
+    cmd = [sys.executable, "-m", "kaggle", *args]
+    return subprocess.run(cmd, check=False, capture_output=True).returncode
 
 
 def push_job(cfg: Config, exp_arg: str) -> int:

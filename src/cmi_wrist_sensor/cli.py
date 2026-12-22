@@ -6,7 +6,7 @@
   cmi train --exp <yaml>           cross-validate both views, log the result, fit the final models
   cmi predict --exp <yaml>         a CSV of sequences (default: test.csv) -> predictions.csv
   cmi results                      list logged experiments
-  cmi kaggle <build|push|status|fetch> --exp <yaml>
+  cmi kaggle <deps|build|push|status|fetch> --exp <yaml>
                                    run preprocess + train as a private Kaggle notebook (CPU)
 
 Common option: --paths kaggle (default: local). --exp / --paths accept short names or file paths.
@@ -109,6 +109,8 @@ def cmd_kaggle(args: argparse.Namespace) -> int:
     from cmi_wrist_sensor import kaggle_job
 
     cfg = load_config(args.exp)  # local paths: folds.csv and outputs/ live on this machine
+    if args.action == "deps":
+        return kaggle_job.push_deps()
     if args.action == "build":
         kaggle_job.build_job(cfg, args.exp)
         return 0
@@ -143,7 +145,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model", help="default: outputs/<exp>/model.joblib")
     add("results", cmd_results)
     p = sub.add_parser("kaggle", help="run preprocess + train as a private Kaggle notebook")
-    p.add_argument("action", choices=["build", "push", "status", "fetch"])
+    p.add_argument("action", choices=["deps", "build", "push", "status", "fetch"])
     p.add_argument("--exp", required=True, help="experiment config (short name or file)")
     p.set_defaults(func=cmd_kaggle)
     return parser
