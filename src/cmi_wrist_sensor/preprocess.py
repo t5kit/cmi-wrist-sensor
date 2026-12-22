@@ -11,14 +11,22 @@ import numpy as np
 import pandas as pd
 
 from cmi_wrist_sensor.config import Config
-from cmi_wrist_sensor.data import load_train, sensor_columns
+from cmi_wrist_sensor.data import load_train, maybe_mirror, sensor_columns
 from cmi_wrist_sensor.features import build_feature_table, check_available_at_inference
 
 VIEWS = ("imu", "full")
 
 
 def cache_path(cfg: Config, view: str) -> Path:
-    key = json.dumps({"features": cfg["features"], "columns": cfg["columns"]}, sort_keys=True)
+    key = json.dumps(
+        {
+            "features": cfg["features"],
+            "columns": cfg["columns"],
+            "preprocess": cfg.get("preprocess") or {},
+            "device": cfg.get("device") or {},
+        },
+        sort_keys=True,
+    )
     digest = hashlib.sha1(key.encode()).hexdigest()[:8]
     return cfg.processed_root / f"features_{cfg['features']['name']}_{view}_{digest}.npz"
 
@@ -62,7 +70,7 @@ def run_preprocess(cfg: Config, *, overwrite: bool = False) -> dict[str, Path]:
         print(f"[preprocess] caches exist, skipping: {[p.name for p in paths.values()]}")
         return paths
     t0 = time.time()
-    df = load_train(cfg)
+    df = maybe_mirror(load_train(cfg), cfg, "train")
     for view, path in paths.items():
         table = features_for(df, cfg, view)
         save_table(table, path)

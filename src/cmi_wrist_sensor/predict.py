@@ -1,6 +1,7 @@
 """Inference.
 
-`Predictor` is what the Kaggle evaluation API calls: one sequence in, one gesture out.
+`Predictor` is what the Kaggle evaluation API calls: one sequence (and its subject's
+demographics) in, one gesture out.
 It routes each sequence to the IMU-only model when its thermopile/ToF data are all missing.
 `run_predict` applies the same predictor to a CSV (e.g. test.csv) for local checks.
 """
@@ -22,6 +23,8 @@ class Predictor:
         self.models = bundle["models"]
         self.features_cfg = bundle["features"]
         self.c = bundle["columns"]
+        self.preprocess = bundle.get("preprocess") or {}
+        self.device = bundle.get("device") or {}
         self.cfg_raw = cfg_raw
 
     def _columns(self, columns: list[str]):
@@ -30,7 +33,15 @@ class Predictor:
 
         return sensor_columns(columns, Config({**self.cfg_raw, "columns": self.c}))
 
-    def predict_one(self, seq: pd.DataFrame) -> str:
+    def predict_one(self, seq: pd.DataFrame, demographics: pd.DataFrame | None = None) -> str:
+        if self.preprocess.get("mirror_left_handed"):
+            if demographics is None:
+                raise ValueError("this model mirrors left-handed recordings: pass demographics")
+            from cmi_wrist_sensor.config import Config
+            from cmi_wrist_sensor.handedness import mirror_left_handed
+
+            cfg = Config({**self.cfg_raw, "columns": self.c, "device": self.device})
+            seq = mirror_left_handed(seq, demographics, cfg)
         if self.c["order"] in seq.columns:
             seq = seq.sort_values(self.c["order"], kind="stable")
         cols = self._columns(list(seq.columns))
@@ -48,10 +59,12 @@ class Predictor:
         X = pd.DataFrame([feats]).reindex(columns=model.feature_names_in_)
         return str(model.predict(X)[0])
 
-    def predict_frame(self, df: pd.DataFrame) -> pd.DataFrame:
+    def predict_frame(
+        self, df: pd.DataFrame, demographics: pd.DataFrame | None = None
+    ) -> pd.DataFrame:
         sid = self.c["sequence_id"]
         rows = [
-            {"sequence_id": k, "gesture": self.predict_one(g)}
+            {"sequence_id": k, "gesture": self.predict_one(g, demographics)}
             for k, g in df.groupby(sid, sort=True)
         ]
         return pd.DataFrame(rows, columns=["sequence_id", "gesture"])
@@ -61,12 +74,15 @@ def run_predict(
     cfg,
     *,
     input_csv: Path | None = None,
+    demographics_csv: Path | None = None,
     output: Path | None = None,
     model_path: Path | None = None,
 ) -> Path:
     predictor = Predictor(model_path or cfg.experiment_dir / "model.joblib", cfg.raw)
     df = pd.read_csv(input_csv or cfg.data_path("test_csv"))
-    out = predictor.predict_frame(df)
+    demo_path = demographics_csv or cfg.data_path("test_demographics_csv")
+    demographics = pd.read_csv(demo_path) if demo_path.exists() else None
+    out = predictor.predict_frame(df, demographics)
     output = Path(output or cfg.experiment_dir / "predictions.csv")
     output.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(output, index=False)

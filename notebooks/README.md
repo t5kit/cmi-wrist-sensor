@@ -25,7 +25,7 @@ predictor = Predictor("/kaggle/input/<your-dataset>/model.joblib", cfg.raw)
 
 
 def predict(sequence: pl.DataFrame, demographics: pl.DataFrame) -> str:
-    return predictor.predict_one(sequence.to_pandas())
+    return predictor.predict_one(sequence.to_pandas(), demographics.to_pandas())
 
 
 server = kaggle_evaluation.cmi_inference_server.CMIInferenceServer(predict)

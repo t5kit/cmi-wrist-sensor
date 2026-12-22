@@ -23,6 +23,19 @@ columns:
   thm_prefix: thm_
   tof_prefix: tof_
   tof_no_response: -1            # value a ToF pixel reports when nothing is detected
+  # Demographics (train_demographics.csv / test_demographics.csv; one row per subject)
+  handedness: handedness
+  left_handed_value: 0           # 1 = right-handed
+
+device:
+  # Left wrist -> right wrist: a reflection of the device x axis (and of the world x axis, so
+  # gravity is unchanged). Acceleration: x flips. Quaternion (w, x, y, z) -> (w, x, -y, -z).
+  # The thermopile / ToF sensors 3 and 5 sit at mirrored positions and trade places.
+  # Checked on train.csv: negating acc_x (and swapping 3 and 5) removes the handedness difference
+  # of their per-sequence means; negating acc_y or acc_z does not.
+  mirror:
+    negate: [acc_x, rot_y, rot_z]
+    swap: [[thm_3, thm_5], [tof_3, tof_5]]
 
 metric:
   # Mean of (1) binary F1 on target vs non-target and (2) macro F1 over gestures where all

@@ -84,6 +84,7 @@ def cmd_predict(args: argparse.Namespace) -> int:
     run_predict(
         load_config(args.exp, paths=args.paths),
         input_csv=Path(args.input) if args.input else None,
+        demographics_csv=Path(args.demographics) if args.demographics else None,
         output=Path(args.output) if args.output else None,
         model_path=Path(args.model) if args.model else None,
     )
@@ -141,6 +142,7 @@ def build_parser() -> argparse.ArgumentParser:
     add("train", cmd_train, exp=True).add_argument("--no-log", action="store_true")
     p = add("predict", cmd_predict, exp=True)
     p.add_argument("--input", help="CSV of sequences (default: test.csv)")
+    p.add_argument("--demographics", help="CSV of subjects (default: test_demographics.csv)")
     p.add_argument("--output", help="default: outputs/<exp>/predictions.csv")
     p.add_argument("--model", help="default: outputs/<exp>/model.joblib")
     add("results", cmd_results)

@@ -66,6 +66,13 @@ def make_fake_competition(root: Path, seed: int = 0) -> Path:
                 i += 1
     train = pd.concat(parts, ignore_index=True)
     train.to_csv(root / "train.csv", index=False)
+    demo = {"adult_child": 1, "age": 30, "sex": 0, "height_cm": 170.0}
+    pd.DataFrame(
+        [{"subject": f"SUBJ_{k:03d}", **demo, "handedness": int(k != 0)} for k in range(6)]
+    ).to_csv(root / "train_demographics.csv", index=False)
+    pd.DataFrame([{"subject": "SUBJ_T", **demo, "handedness": 0}]).to_csv(
+        root / "test_demographics.csv", index=False
+    )
     test = pd.concat(
         [
             _sequence(rng, f"SEQ_T{j:05d}", "SUBJ_T", gestures[j], j, j % 2 == 0)

@@ -34,6 +34,20 @@ def load_train(cfg: Config) -> pd.DataFrame:
     return df.sort_values([cfg["columns"]["sequence_id"], cfg["columns"]["order"]], kind="stable")
 
 
+def load_demographics(cfg: Config, split: str = "train") -> pd.DataFrame:
+    """One row per subject; split is "train" or "test"."""
+    return pd.read_csv(cfg.data_path(f"{split}_demographics_csv"))
+
+
+def maybe_mirror(df: pd.DataFrame, cfg: Config, split: str = "train") -> pd.DataFrame:
+    """Apply `preprocess.mirror_left_handed` when the experiment asks for it."""
+    if not (cfg.get("preprocess") or {}).get("mirror_left_handed"):
+        return df
+    from cmi_wrist_sensor.handedness import mirror_left_handed
+
+    return mirror_left_handed(df, load_demographics(cfg, split), cfg)
+
+
 def sequence_table(df: pd.DataFrame, cfg: Config) -> pd.DataFrame:
     """One row per sequence: sequence_id, subject, gesture, sequence_type (as available)."""
     c = cfg["columns"]

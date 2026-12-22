@@ -86,6 +86,8 @@ def run_cv(cfg: Config, *, log: bool = True) -> dict[str, float]:
             "target_gestures": targets,
             "features": cfg["features"],
             "columns": cfg["columns"],
+            "preprocess": cfg.get("preprocess") or {},
+            "device": cfg.get("device") or {},
         },
         out_dir / "model.joblib",
     )
