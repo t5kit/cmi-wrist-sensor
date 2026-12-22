@@ -21,6 +21,9 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
 
 - Folds grouped by subject, stratified by gesture.
 - Heavy steps (preprocess, train) run as a private Kaggle CPU notebook (`cmi kaggle push`).
+  Kaggle's own scikit-learn (1.6.1 on Python 3.13, vs 1.9.1 locally) gives different folds for
+  the same seed, so the job installs the local library versions from a private dataset of PyPI
+  wheels and stops if the folds hash or any version differs.
 - Two models: IMU-only and all-sensor; route by whether thermopile/ToF data are present.
   Track `cv_imu`, `cv_full` and `cv_mixed` (the leaderboard setting).
 
@@ -30,7 +33,8 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
 - [x] Download data; confirm column names and phase labels against `configs/base.yaml`
   (8,151 sequences, 81 subjects, 18 gestures; column names match; phase labels are train-only)
 - [x] `cmi split`; fold sizes (sequences): 1627 / 1632 / 1631 / 1626 / 1635
-- [ ] exp000 end to end; first late submission to confirm the evaluation API wrapper
+- [x] exp000 end to end (Kaggle CPU, ~13 min): cv_imu 0.6696, cv_full 0.7556, cv_mixed 0.7126
+- [ ] First late submission to confirm the evaluation API wrapper
 - [ ] Read the top public solutions and pick a main approach
 
 ## Ideas backlog
