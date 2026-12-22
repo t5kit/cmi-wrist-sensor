@@ -37,9 +37,48 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
 - [ ] First late submission to confirm the evaluation API wrapper
 - [ ] Read the top public solutions and pick a main approach
 
+## What top solutions did (survey, 2026-12)
+
+Kaggle writeup pages are rendered by JavaScript and could not be read automatically; the points
+below come from the 7th-place slide deck [1], search-result summaries of the 1st / 3rd / 8th /
+13th writeups [2], and a silver-medal repository [3]. Numbers are as reported by those authors.
+
+- Scale of the gap: reported IMU-only CV around 0.84-0.85 and all-sensor CV around 0.90 (3rd:
+  0.844 / 0.897), vs our exp000 0.67 / 0.76.
+- Everyone kept two models (IMU-only and all-sensor) and routed or blended by sensor presence.
+- Preprocessing that mattered: mirror left-handed recordings to right-handed (flip some IMU axes,
+  swap the left/right thermopile and ToF sensors); correct devices worn rotated 180 degrees;
+  gravity removal from the quaternion (the 7th place called it the biggest single gain),
+  angular velocity, jerk; ToF -1 as missing and per-sensor 8x8 handling.
+- Models: sequence neural nets (1D CNN / GRU / LSTM / attention / transformer; 7th place also a
+  2D CNN on the channel x time image), not per-sequence statistics.
+- Train-only labels as auxiliary targets: per-timestep phase, orientation, the 18 raw gestures.
+- Sequence length: the last part of the sequence (where the gesture is), with random crops.
+- Augmentation was a large gain on this small dataset: time / magnitude warping, jitter, scaling,
+  random sensor dropout, mixup within class. Model EMA for stable validation.
+- Ensembles of several architectures; IMU and all-sensor models blended.
+- Post-processing on test-time subject grouping (Hungarian assignment or soft balancing of
+  gestures across one subject's sequences): about +0.005 private LB for the 7th place, more for
+  teams that also modeled orientation and initial state.
+
+Sources: [1] https://speakerdeck.com/rist/cmi-detect-behavior-with-sensor-data
+[2] https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups
+[3] https://github.com/chenfeng-huang/Kaggle_Silver_Medal_Solutioun_CMI-DBSD
+
+## Proposed roadmap (one change per experiment; not yet agreed)
+
+1. exp001-003, CPU, existing stats model: handedness mirroring; gravity removal + angular
+   velocity + jerk; per-sensor ToF / thermopile features. Checks each preprocessing step cheaply.
+   Mirroring needs demographics at prediction time: extend `Predictor` to take them.
+2. Upside-down devices: detect from the data (gravity direction), never from a list of ids.
+3. exp010+: a 1D CNN/GRU sequence model (needs GPU): IMU branch + extra-sensor branch with random
+   sensor dropout, last-N-steps crop, auxiliary heads on phase / orientation / 18 gestures,
+   augmentation, EMA.
+4. Ensembling.
+5. Subject-level post-processing: optional and off by default (competition-specific, uses
+   subject grouping). Evaluate on CV folds, which are subject-grouped, so it can be simulated.
+
 ## Ideas backlog
 
-- Sequence models (1D CNN / GRU) on the gesture phase; IMU-only branch + optional extra-sensor branch
-- Gravity removal and world-frame acceleration from the orientation quaternion
-- Handedness and demographics (`train_demographics.csv`) as features
 - Train the IMU model with extra-sensor dropout instead of a separate model
+- Demographics (age, height, arm length) as features
