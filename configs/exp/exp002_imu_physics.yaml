@@ -1,0 +1,23 @@
+# exp001 + one change: IMU channels derived from physics (see imu.py), summarized like the rest:
+# acceleration with gravity removed, rotation rate between samples, and jerk, each with its norm.
+experiment:
+  name: exp002_imu_physics
+  description: exp001 + gravity-free acceleration, angular velocity and jerk channels
+
+preprocess:
+  mirror_left_handed: true
+
+features:
+  name: sequence_stats
+  stats: [mean, std, min, max, first, last]
+  gesture_phase_stats: false
+  imu_magnitude: true
+  imu_derived: [linear_acc, angular_velocity, jerk]
+
+model:
+  type: hgb
+  params:
+    max_iter: 300
+    learning_rate: 0.05
+    max_leaf_nodes: 31
+    l2_regularization: 1.0

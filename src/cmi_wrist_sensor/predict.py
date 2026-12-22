@@ -54,6 +54,7 @@ class Predictor:
             phase_column=self.c.get("phase"),
             tof_no_response=self.c["tof_no_response"],
             phase_value=self.c.get("phase_gesture_value", "Gesture"),
+            device=self.device,
         )
         model = self.models[view]
         X = pd.DataFrame([feats]).reindex(columns=model.feature_names_in_)

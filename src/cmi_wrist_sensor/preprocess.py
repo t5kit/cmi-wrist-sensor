@@ -44,6 +44,7 @@ def features_for(df: pd.DataFrame, cfg: Config, view: str) -> pd.DataFrame:
         use_extra=(view == "full"),
         tof_no_response=c["tof_no_response"],
         phase_value=c.get("phase_gesture_value", "Gesture"),
+        device=cfg.get("device"),
     )
 
 

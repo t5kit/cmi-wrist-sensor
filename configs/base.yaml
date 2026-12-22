@@ -28,6 +28,9 @@ columns:
   left_handed_value: 0           # 1 = right-handed
 
 device:
+  acc: [acc_x, acc_y, acc_z]           # m/s^2, device coordinates
+  quat: [rot_w, rot_x, rot_y, rot_z]   # device -> world, gravity along world +z
+  gravity: 9.81
   # Left wrist -> right wrist: a reflection of the device x axis (and of the world x axis, so
   # gravity is unchanged). Acceleration: x flips. Quaternion (w, x, y, z) -> (w, x, -y, -z).
   # The thermopile / ToF sensors 3 and 5 sit at mirrored positions and trade places.

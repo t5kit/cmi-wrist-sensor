@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from cmi_wrist_sensor import imu
 from cmi_wrist_sensor.data import SensorColumns
 
 STAT_FUNCS = {
@@ -49,6 +50,38 @@ class _quiet_nan_warnings:
         return self._ctx.__exit__(*exc)
 
 
+IMU_DERIVED = ("linear_acc", "angular_velocity", "jerk")
+
+
+def derived_imu_channels(
+    seq: pd.DataFrame, which: list[str], device: dict
+) -> tuple[list[np.ndarray], list[str]]:
+    """Gravity-free acceleration, rotation rate and jerk (see imu.py), each with its norm."""
+    unknown = set(which) - set(IMU_DERIVED)
+    if unknown:
+        raise ValueError(f"unknown imu_derived channels: {sorted(unknown)}")
+    acc_cols, quat_cols = device["acc"], device["quat"]
+    if not set(acc_cols + quat_cols) <= set(seq.columns):
+        return [], []
+    acc = seq[acc_cols].to_numpy(dtype=float)
+    quat = seq[quat_cols].to_numpy(dtype=float)
+    lin = imu.linear_acceleration(acc, quat, float(device.get("gravity", 9.81)))
+    blocks: list[np.ndarray] = []
+    names: list[str] = []
+
+    def add(name: str, v: np.ndarray) -> None:
+        blocks.append(np.column_stack([v, np.linalg.norm(v, axis=1)]))
+        names.extend([f"{name}_x", f"{name}_y", f"{name}_z", f"{name}_mag"])
+
+    if "linear_acc" in which:
+        add("lin_acc", lin)
+    if "angular_velocity" in which:
+        add("ang_vel", imu.angular_velocity(quat))
+    if "jerk" in which:
+        add("jerk", imu.jerk(lin))
+    return blocks, names
+
+
 def channels(
     seq: pd.DataFrame,
     cols: SensorColumns,
@@ -56,6 +89,8 @@ def channels(
     use_extra: bool,
     imu_magnitude: bool,
     tof_no_response: float,
+    imu_derived: list[str] | tuple[str, ...] = (),
+    device: dict | None = None,
 ) -> tuple[np.ndarray, list[str]]:
     """Channel matrix (time, channels) and channel names for one sequence.
 
@@ -67,6 +102,10 @@ def channels(
     if imu_magnitude and acc:
         blocks.append(np.linalg.norm(seq[acc].to_numpy(dtype=float), axis=1, keepdims=True))
         names.append("acc_mag")
+    if imu_derived:
+        blocks_d, names_d = derived_imu_channels(seq, list(imu_derived), device or {})
+        blocks += blocks_d
+        names += names_d
     if use_extra:
         if cols.thm:
             blocks.append(seq[cols.thm].to_numpy(dtype=float))
@@ -90,6 +129,7 @@ def sequence_features(
     phase_column: str | None,
     tof_no_response: float,
     phase_value: str = "Gesture",
+    device: dict | None = None,
 ) -> dict[str, float]:
     stats = list(features_cfg["stats"])
     values, names = channels(
@@ -98,6 +138,8 @@ def sequence_features(
         use_extra=use_extra,
         imu_magnitude=bool(features_cfg.get("imu_magnitude", True)),
         tof_no_response=tof_no_response,
+        imu_derived=features_cfg.get("imu_derived") or (),
+        device=device,
     )
     feats = {"seq_len": float(len(seq))}
     feats.update(_summarize(values, names, stats, "all_"))
@@ -133,6 +175,7 @@ def build_feature_table(
     use_extra: bool,
     tof_no_response: float,
     phase_value: str = "Gesture",
+    device: dict | None = None,
 ) -> pd.DataFrame:
     """One row per sequence (index = sequence id)."""
     rows = {
@@ -144,6 +187,7 @@ def build_feature_table(
             phase_column=phase_column,
             tof_no_response=tof_no_response,
             phase_value=phase_value,
+            device=device,
         )
         for sid, g in df.groupby(sequence_column, sort=True)
     }
