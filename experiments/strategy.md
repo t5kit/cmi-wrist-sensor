@@ -38,6 +38,8 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   cv_full 0.7582, cv_mixed 0.7155 (+0.003 on all three vs exp000). Small but consistent; kept.
   The effect is limited because only an eighth of the data changes and summary stats are
   partly symmetric already; expect more from it with sequence models.
+- [x] exp002 + gravity-free acceleration, angular velocity, jerk: cv_imu 0.7033, cv_full 0.7700,
+  cv_mixed 0.7367 (+0.021 vs exp001; IMU-only +0.031). Kept. Kaggle CPU run ~18 min.
 - [ ] First late submission to confirm the evaluation API wrapper
 - [ ] Read the top public solutions and pick a main approach
 
