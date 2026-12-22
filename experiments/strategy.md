@@ -34,6 +34,10 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   (8,151 sequences, 81 subjects, 18 gestures; column names match; phase labels are train-only)
 - [x] `cmi split`; fold sizes (sequences): 1627 / 1632 / 1631 / 1626 / 1635
 - [x] exp000 end to end (Kaggle CPU, ~13 min): cv_imu 0.6696, cv_full 0.7556, cv_mixed 0.7126
+- [x] exp001 mirror left-handed (10 of 81 subjects, 12.5% of sequences): cv_imu 0.6727,
+  cv_full 0.7582, cv_mixed 0.7155 (+0.003 on all three vs exp000). Small but consistent; kept.
+  The effect is limited because only an eighth of the data changes and summary stats are
+  partly symmetric already; expect more from it with sequence models.
 - [ ] First late submission to confirm the evaluation API wrapper
 - [ ] Read the top public solutions and pick a main approach
 
