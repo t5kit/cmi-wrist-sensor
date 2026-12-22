@@ -89,6 +89,7 @@ def sequence_features(
     use_extra: bool,
     phase_column: str | None,
     tof_no_response: float,
+    phase_value: str = "Gesture",
 ) -> dict[str, float]:
     stats = list(features_cfg["stats"])
     values, names = channels(
@@ -101,10 +102,25 @@ def sequence_features(
     feats = {"seq_len": float(len(seq))}
     feats.update(_summarize(values, names, stats, "all_"))
     if features_cfg.get("gesture_phase_stats") and phase_column and phase_column in seq.columns:
-        mask = seq[phase_column].astype(str).str.lower().str.contains("gesture").to_numpy()
+        mask = seq[phase_column].astype(str).eq(phase_value).to_numpy()
         feats["gesture_len"] = float(mask.sum())
         feats.update(_summarize(values[mask], names, stats, "gest_"))
     return feats
+
+
+def check_available_at_inference(features_cfg: dict, columns_cfg: dict) -> None:
+    """Fail early if the features would use a column that test data does not have.
+
+    Such features are real in training and all-missing at prediction time, so CV would
+    look fine while the submission silently degrades.
+    """
+    train_only = set(columns_cfg.get("train_only", []))
+    phase = columns_cfg.get("phase")
+    if features_cfg.get("gesture_phase_stats") and phase in train_only:
+        raise ValueError(
+            f"features.gesture_phase_stats needs the {phase!r} column, which is not available "
+            "at inference (columns.train_only). Set gesture_phase_stats: false."
+        )
 
 
 def build_feature_table(
@@ -116,6 +132,7 @@ def build_feature_table(
     phase_column: str | None,
     use_extra: bool,
     tof_no_response: float,
+    phase_value: str = "Gesture",
 ) -> pd.DataFrame:
     """One row per sequence (index = sequence id)."""
     rows = {
@@ -126,6 +143,7 @@ def build_feature_table(
             use_extra=use_extra,
             phase_column=phase_column,
             tof_no_response=tof_no_response,
+            phase_value=phase_value,
         )
         for sid, g in df.groupby(sequence_column, sort=True)
     }

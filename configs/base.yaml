@@ -12,7 +12,12 @@ columns:
   order: sequence_counter
   target: gesture
   sequence_type: sequence_type   # "Target" (BFRB-like) / "Non-Target"
-  phase: behavior                # Transition / Pause / Gesture, per row
+  phase: phase                   # per row: "Transition" or "Gesture"
+  phase_gesture_value: Gesture   # value of `phase` on the rows where the gesture is performed
+  # Columns present in train.csv but not in test.csv. Features must not depend on them.
+  # (`behavior` is a finer phase label: two kinds of moving to the target, "Hand at target
+  # location", then "Performs gesture", which equals phase == "Gesture".)
+  train_only: [sequence_type, orientation, behavior, phase, gesture]
   # Sensor column groups, matched by prefix.
   imu_prefixes: [acc_, rot_]
   thm_prefix: thm_

@@ -5,10 +5,14 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
 ## The task in short
 
 - One label per sequence: which of 18 gestures (8 BFRB-like "Target", 10 "Non-Target").
-  A sequence is Transition -> Pause -> Gesture (the `behavior` column marks the phase per row).
+  A sequence is: move hand to target -> hand at target location -> perform gesture.
+  Per row, `phase` is `Transition` or `Gesture`; `behavior` is the finer label (4 values).
+  Both exist only in train.csv: usable for training, never as features.
 - Sensors: IMU (acc, rot), 5 thermopiles (`thm_*`), 5 time-of-flight sensors with 64 pixels each
   (`tof_*_v*`, -1 = no response). Some sequences have sensor dropouts.
 - Hidden test: about 3,500 sequences; half have thermopile/ToF columns present but all null.
+  In train.csv only 1.2% of sequences (96 / 8,151) have thermopile and ToF all null, so the
+  IMU-only setting must be produced by dropping those columns, not found in the data.
 - Metric: mean of binary F1 (Target vs Non-Target) and macro F1 over gestures with all
   Non-Target gestures collapsed into one class.
 - Submission: offline Kaggle notebook using the evaluation API (one sequence at a time), 9 hours.
@@ -22,7 +26,8 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
 ## Status
 
 - [x] Scaffold: config, CLI, metric, CV split, baseline with IMU/full routing, synthetic tests
-- [ ] Download data; confirm column names and phase labels against `configs/base.yaml`
+- [x] Download data; confirm column names and phase labels against `configs/base.yaml`
+  (8,151 sequences, 81 subjects, 18 gestures; column names match; phase labels are train-only)
 - [ ] `cmi split`; record fold sizes here
 - [ ] exp000 end to end; first late submission to confirm the evaluation API wrapper
 - [ ] Read the top public solutions and pick a main approach

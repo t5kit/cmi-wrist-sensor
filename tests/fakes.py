@@ -34,6 +34,7 @@ def _sequence(rng, sid, subject, gesture, k, with_extra) -> pd.DataFrame:
         "gesture": gesture,
         "orientation": "Seated Straight",
         "behavior": phase,
+        "phase": np.where(phase == "Performs gesture", "Gesture", "Transition"),
         "acc_x": np.sin(2 * np.pi * (k + 1) * t) + 0.1 * rng.standard_normal(n),
         "acc_y": np.cos(2 * np.pi * (k + 1) * t) + 0.1 * rng.standard_normal(n),
         "acc_z": 9.8 + 0.5 * k + 0.1 * rng.standard_normal(n),
@@ -72,7 +73,8 @@ def make_fake_competition(root: Path, seed: int = 0) -> Path:
         ],
         ignore_index=True,
     )
-    test.drop(columns=["sequence_type", "gesture", "orientation"]).to_csv(
+    # Same as the real test.csv: no labels and no phase columns.
+    test.drop(columns=["sequence_type", "gesture", "orientation", "behavior", "phase"]).to_csv(
         root / "test.csv", index=False
     )
     return root

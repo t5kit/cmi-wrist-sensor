@@ -12,7 +12,7 @@ import pandas as pd
 
 from cmi_wrist_sensor.config import Config
 from cmi_wrist_sensor.data import load_train, sensor_columns
-from cmi_wrist_sensor.features import build_feature_table
+from cmi_wrist_sensor.features import build_feature_table, check_available_at_inference
 
 VIEWS = ("imu", "full")
 
@@ -25,6 +25,7 @@ def cache_path(cfg: Config, view: str) -> Path:
 
 def features_for(df: pd.DataFrame, cfg: Config, view: str) -> pd.DataFrame:
     c = cfg["columns"]
+    check_available_at_inference(cfg["features"], c)
     cols = sensor_columns(list(df.columns), cfg)
     return build_feature_table(
         df,
@@ -34,6 +35,7 @@ def features_for(df: pd.DataFrame, cfg: Config, view: str) -> pd.DataFrame:
         phase_column=c.get("phase"),
         use_extra=(view == "full"),
         tof_no_response=c["tof_no_response"],
+        phase_value=c.get("phase_gesture_value", "Gesture"),
     )
 
 

@@ -90,8 +90,9 @@ tests/                 synthetic data + end-to-end tests
 ## Baseline
 
 `exp000_stats_hgb`: summary statistics (mean / std / min / max / first / last) of every channel over
-the whole sequence and over the gesture phase, with ToF pixels reduced to per-sensor mean and
-minimum distance, and a histogram gradient boosting classifier per view.
+the whole sequence, with ToF pixels reduced to per-sensor mean and minimum distance, and a
+histogram gradient boosting classifier per view. The phase labels (`behavior`, `phase`) exist only
+in train.csv, so no feature may depend on them (`columns.train_only` in `configs/base.yaml`).
 It is a pipeline check, not a competitive model.
 
 ## License

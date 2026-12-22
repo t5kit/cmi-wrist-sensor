@@ -6,12 +6,13 @@
 # Not meant to score well: it exercises load -> features -> CV -> metric -> logging -> predict.
 experiment:
   name: exp000_stats_hgb
-  description: Per-sequence stats (whole sequence and gesture phase) + HistGradientBoosting, IMU/full routing
+  description: Per-sequence stats (whole sequence) + HistGradientBoosting, IMU/full routing
 
 features:
   name: sequence_stats
   stats: [mean, std, min, max, first, last]
-  gesture_phase_stats: true   # also summarize only the rows whose phase is "Gesture"
+  # Summarizing only the gesture phase is not possible here: the phase label is not in test.csv.
+  gesture_phase_stats: false
   imu_magnitude: true         # add |acc| as a channel
 
 model:
