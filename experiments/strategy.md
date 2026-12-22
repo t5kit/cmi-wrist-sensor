@@ -20,6 +20,7 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
 ## Decisions
 
 - Folds grouped by subject, stratified by gesture.
+- Heavy steps (preprocess, train) run as a private Kaggle CPU notebook (`cmi kaggle push`).
 - Two models: IMU-only and all-sensor; route by whether thermopile/ToF data are present.
   Track `cv_imu`, `cv_full` and `cv_mixed` (the leaderboard setting).
 
@@ -28,7 +29,7 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
 - [x] Scaffold: config, CLI, metric, CV split, baseline with IMU/full routing, synthetic tests
 - [x] Download data; confirm column names and phase labels against `configs/base.yaml`
   (8,151 sequences, 81 subjects, 18 gestures; column names match; phase labels are train-only)
-- [ ] `cmi split`; record fold sizes here
+- [x] `cmi split`; fold sizes (sequences): 1627 / 1632 / 1631 / 1626 / 1635
 - [ ] exp000 end to end; first late submission to confirm the evaluation API wrapper
 - [ ] Read the top public solutions and pick a main approach
 

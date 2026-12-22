@@ -47,6 +47,16 @@ uv run cmi predict --exp exp000       # test.csv -> outputs/<exp>/predictions.cs
 uv run cmi results
 ```
 
+Heavy steps can run on Kaggle instead (a private CPU notebook without internet; the package is
+embedded in the job script, and the folds are rebuilt there and checked against the local
+`folds.csv` by hash, so neither the data nor the folds leave Kaggle or this machine):
+
+```bash
+uv run cmi kaggle push   --exp exp000   # build kaggle_jobs/<exp>/ and run it on Kaggle
+uv run cmi kaggle status --exp exp000
+uv run cmi kaggle fetch  --exp exp000   # model -> outputs/<exp>/, CV result -> results.jsonl
+```
+
 `--exp` and `--paths` accept short names (`exp000`, `kaggle`) or file paths.
 Paths can also be set with `CMI_DATA_ROOT`, `CMI_PROCESSED_ROOT`, `CMI_OUTPUT_ROOT`.
 

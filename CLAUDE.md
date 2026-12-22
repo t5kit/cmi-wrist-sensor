@@ -53,4 +53,5 @@ uv run cmi preprocess --exp exp000
 uv run cmi train --exp exp000
 uv run cmi predict --exp exp000
 uv run cmi results
+uv run cmi kaggle push --exp exp000    # heavy steps on Kaggle (CPU); then status / fetch
 ```
