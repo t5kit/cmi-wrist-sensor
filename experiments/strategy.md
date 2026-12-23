@@ -51,6 +51,7 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   exp010). Kaggle T4, training ~12 min. Smaller gain than the top write-ups suggest; candidates
   to try one at a time: longer training (augmented runs usually need more epochs), weight EMA,
   random dropout of the thermopile/ToF branch.
+- [ ] exp012 = exp011 with 80 epochs instead of 40. Kaggle T4.
 - [ ] First late submission to confirm the evaluation API wrapper
 - [ ] Read the top public solutions and pick a main approach
 
