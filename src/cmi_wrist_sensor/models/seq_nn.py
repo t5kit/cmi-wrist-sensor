@@ -13,6 +13,8 @@ Cross-validation trains one model per fold and keeps them all: the final predict
 the fold models' probabilities, and each fold model predicts only its own validation fold for
 the out-of-fold score. No epoch is selected on validation data (the last epoch, or its EMA, is
 used), so the CV score is not tuned on the folds it reports.
+
+Augmentation (`aug_*` params, off by default) is applied to training batches only.
 """
 
 from __future__ import annotations
@@ -40,6 +42,15 @@ DEFAULTS = {
     "aux_phase_weight": 0.3,
     "aux_orientation_weight": 0.1,
     "ema": 0.0,  # 0 disables the weight EMA
+    # Training-time augmentation, per sample in each batch; a probability of 0 turns it off.
+    "aug_stretch_prob": 0.0,  # time stretch around the window end (the gesture stays last)
+    "aug_stretch": 0.2,  # factor drawn from [1 - a, 1 + a]
+    "aug_scale_prob": 0.0,  # per-channel amplitude scaling
+    "aug_scale": 0.1,  # factor drawn from N(1, a)
+    "aug_noise_prob": 0.0,  # Gaussian noise on real samples (normalized units)
+    "aug_noise": 0.05,
+    "aug_mixup_prob": 0.0,  # mix with another training sample of the same gesture
+    "aug_mixup_alpha": 0.4,  # Beta(a, a); the label is unchanged
 }
 
 
@@ -153,6 +164,78 @@ class _Data:
         self.n = len(w.ids)
 
 
+def augment(x, mask, phase, y, params: dict):
+    """Augment one normalized batch on its device.
+
+    x: (B, T, C) float, mask: (B, T) bool, phase: (B, T) long (-1 unknown) or None, y: (B,).
+    Returns new (x, mask, phase). Padding stays 0 and outside the mask, so prediction-time
+    inputs (never augmented) look the same as before.
+    """
+    torch = _torch()
+    f = torch.nn.functional
+    b, t, c = x.shape
+    dev = x.device
+
+    def pick(key):
+        return torch.rand(b, device=dev) < float(params[key])
+
+    if params["aug_stretch_prob"]:
+        sel = pick("aug_stretch_prob")
+        a = float(params["aug_stretch"])
+        factor = torch.where(
+            sel, 1 + (torch.rand(b, device=dev) * 2 - 1) * a, torch.ones(b, device=dev)
+        )
+        # Output step i reads source step (T-1) - (T-1-i) * factor: the last sample stays last.
+        steps = torch.arange(t, device=dev, dtype=x.dtype)
+        src = (t - 1) - (t - 1 - steps)[None, :] * factor[:, None]  # (B, T)
+        gx = (src / max(t - 1, 1)) * 2 - 1
+        grid = torch.stack([gx, torch.zeros_like(gx)], dim=2).unsqueeze(1)  # (B, 1, T, 2)
+        x = (
+            f.grid_sample(x.transpose(1, 2).unsqueeze(2), grid, mode="bilinear", align_corners=True)
+            .squeeze(2)
+            .transpose(1, 2)
+        )
+        m = f.grid_sample(
+            mask.float()[:, None, None, :], grid, mode="nearest", align_corners=True
+        ).reshape(b, t)
+        mask = m > 0.5
+        if phase is not None:
+            p = f.grid_sample(
+                (phase.float() + 1)[:, None, None, :], grid, mode="nearest", align_corners=True
+            ).reshape(b, t)
+            phase = p.long() - 1
+    if params["aug_scale_prob"]:
+        sel = pick("aug_scale_prob")
+        scale = 1 + torch.randn(b, 1, c, device=dev) * float(params["aug_scale"])
+        x = torch.where(sel[:, None, None], x * scale, x)
+    if params["aug_noise_prob"]:
+        sel = pick("aug_noise_prob")
+        noise = torch.randn_like(x) * float(params["aug_noise"])
+        x = torch.where(sel[:, None, None], x + noise, x)
+    if params["aug_mixup_prob"]:
+        # Partner: a random other sample of the same gesture in this batch (itself if none).
+        same = (y[:, None] == y[None, :]) & ~torch.eye(b, dtype=torch.bool, device=dev)
+        score = torch.rand(b, b, device=dev).masked_fill(~same, -1.0)
+        partner = torch.where(same.any(dim=1), score.argmax(dim=1), torch.arange(b, device=dev))
+        sel = pick("aug_mixup_prob") & (partner != torch.arange(b, device=dev))
+        alpha = float(params["aug_mixup_alpha"])
+        lam = torch.distributions.Beta(alpha, alpha).sample((b,)).to(dev)
+        lam = torch.maximum(lam, 1 - lam)  # the sample itself dominates (its aux targets stay)
+        lam = torch.where(sel, lam, torch.ones_like(lam))
+        x = lam[:, None, None] * x + (1 - lam[:, None, None]) * x[partner]
+        mask = mask | (sel[:, None] & mask[partner])
+        if phase is not None:
+            phase = torch.where(sel[:, None] & (phase < 0), phase[partner], phase)
+    x = x.masked_fill(~mask[:, :, None], 0.0)
+    if phase is not None:
+        phase = phase.masked_fill(~mask, -1)
+    return x, mask, phase
+
+
+def _uses_augmentation(params: dict) -> bool:
+    return any(float(params.get(k, 0.0)) > 0 for k in DEFAULTS if k.endswith("_prob"))
+
+
 def _device():
     torch = _torch()
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -192,6 +275,7 @@ def train_one(
     ph_t = None if train.phase is None else torch.from_numpy(train.phase.astype(np.int64))
     or_t = None if orient is None else torch.from_numpy(orient.astype(np.int64))
     ce, bce = torch.nn.CrossEntropyLoss(), torch.nn.BCEWithLogitsLoss(reduction="none")
+    augmenting = _uses_augmentation(params)
     for _ in range(epochs):
         net.train()
         order = rng.permutation(data.n)
@@ -200,10 +284,16 @@ def train_one(
             if len(idx) < 2:
                 continue
             m = data.mask[idx].to(dev)
-            g, ph, ori = net(data.imu[idx].to(dev), data.extra[idx].to(dev), m)
-            loss = ce(g, y_t[idx].to(dev))
-            if ph_t is not None and params["aux_phase_weight"]:
-                target = ph_t[idx].to(dev)
+            xi, xe = data.imu[idx].to(dev), data.extra[idx].to(dev)
+            yb = y_t[idx].to(dev)
+            pb = None if ph_t is None else ph_t[idx].to(dev)
+            if augmenting:
+                xb, m, pb = augment(torch.cat([xi, xe], dim=2), m, pb, yb, params)
+                xi, xe = xb[:, :, : xi.shape[2]], xb[:, :, xi.shape[2] :]
+            g, ph, ori = net(xi, xe, m)
+            loss = ce(g, yb)
+            if pb is not None and params["aux_phase_weight"]:
+                target = pb
                 known = target >= 0
                 if known.any():
                     lp = bce(ph, target.clamp(min=0).float())[known].mean()

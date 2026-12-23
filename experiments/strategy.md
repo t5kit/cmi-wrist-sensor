@@ -46,6 +46,8 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   them (no train-only column); normalization is fit per training fold; no epoch is selected on
   validation; folds are subject-grouped and frozen. The gain is in line with the move from
   summary statistics to sequence models in the top solutions (still below their ~0.84 / ~0.90).
+- [ ] exp011 = exp010 + augmentation (time stretch around the window end, per-channel scaling,
+  noise, same-gesture mixup). Kaggle T4.
 - [ ] First late submission to confirm the evaluation API wrapper
 - [ ] Read the top public solutions and pick a main approach
 

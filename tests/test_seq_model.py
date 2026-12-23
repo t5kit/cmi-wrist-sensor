@@ -53,3 +53,61 @@ def test_sequence_model_end_to_end(tiny_exp, fake_env):
     assert isinstance(predictor.predict_one(seq.drop(columns=extra), demo), str)
     short = seq.drop(columns=extra).iloc[:5]  # shorter than the window
     assert isinstance(predictor.predict_one(short, demo), str)
+
+
+def _batch(b=6, t=20, c=4, seed=0):
+    g = torch.Generator().manual_seed(seed)
+    lengths = [t, t - 5, 8, 3, t, 12][:b]
+    mask = torch.zeros(b, t, dtype=torch.bool)
+    for i, n in enumerate(lengths):
+        mask[i, t - n :] = True
+    x = torch.randn(b, t, c, generator=g).masked_fill(~mask[:, :, None], 0.0)
+    phase = torch.where(mask, (torch.arange(t) >= t - 4).long().expand(b, t), -1)
+    y = torch.tensor([0, 0, 1, 1, 2, 0])[:b]
+    return x, mask, phase, y
+
+
+def test_augment_off_is_identity():
+    from cmi_wrist_sensor.models.seq_nn import DEFAULTS, augment
+
+    x, mask, phase, y = _batch()
+    ax, am, ap = augment(x, mask, phase, y, dict(DEFAULTS))
+    assert torch.equal(ax, x) and torch.equal(am, mask) and torch.equal(ap, phase)
+
+
+def test_augment_keeps_padding_empty_and_the_end_real():
+    from cmi_wrist_sensor.models.seq_nn import DEFAULTS, augment
+
+    torch.manual_seed(0)
+    params = {**DEFAULTS, "aug_stretch_prob": 1.0, "aug_scale_prob": 1.0}
+    params.update(aug_noise_prob=1.0, aug_mixup_prob=1.0)
+    x, mask, phase, y = _batch()
+    for _ in range(20):
+        ax, am, ap = augment(x, mask, phase, y, params)
+        assert ax.shape == x.shape and torch.isfinite(ax).all()
+        assert (ax[~am] == 0).all() and (ap[~am] == -1).all()
+        assert am[:, -1].all()  # the gesture end stays in the window
+        assert set(ap[am].unique().tolist()) <= {0, 1}
+
+
+def test_stretch_by_one_is_identity():
+    from cmi_wrist_sensor.models.seq_nn import DEFAULTS, augment
+
+    x, mask, phase, y = _batch()
+    params = {**DEFAULTS, "aug_stretch_prob": 1.0, "aug_stretch": 0.0}
+    ax, am, ap = augment(x, mask, phase, y, params)
+    torch.testing.assert_close(ax, x)
+    assert torch.equal(am, mask) and torch.equal(ap, phase)
+
+
+def test_sequence_model_trains_with_augmentation(fake_env):
+    cfg = yaml.safe_load(resolve_config("exp011", "exp").read_text())
+    cfg["experiment"]["name"] = "exp011_tiny"
+    cfg["features"]["window"] = 48
+    cfg["model"]["params"].update(hidden=16, cnn_channels=8, epochs=3, batch_size=16, lr=0.01)
+    path = fake_env / "exp011_tiny.yaml"
+    path.write_text(yaml.safe_dump(cfg))
+    assert main(["split"]) == 0
+    assert main(["preprocess", "--exp", str(path)]) == 0
+    assert main(["train", "--exp", str(path), "--no-log"]) == 0
+    assert main(["predict", "--exp", str(path)]) == 0
