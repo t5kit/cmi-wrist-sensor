@@ -40,6 +40,12 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   partly symmetric already; expect more from it with sequence models.
 - [x] exp002 + gravity-free acceleration, angular velocity, jerk: cv_imu 0.7033, cv_full 0.7700,
   cv_mixed 0.7367 (+0.021 vs exp001; IMU-only +0.031). Kept. Kaggle CPU run ~18 min.
+- [x] exp010 sequence model (SE-CNN + BiGRU, last 128 samples, aux phase/orientation, no
+  augmentation): cv_imu 0.7701, cv_full 0.8238, cv_mixed 0.7970 (+0.060 vs exp002). Kaggle T4.
+  Large jump, so checked for leaks: inputs are only acc/rot/thm/tof and channels derived from
+  them (no train-only column); normalization is fit per training fold; no epoch is selected on
+  validation; folds are subject-grouped and frozen. The gain is in line with the move from
+  summary statistics to sequence models in the top solutions (still below their ~0.84 / ~0.90).
 - [ ] First late submission to confirm the evaluation API wrapper
 - [ ] Read the top public solutions and pick a main approach
 
