@@ -18,7 +18,7 @@ import pandas as pd
 from cmi_wrist_sensor.config import Config
 from cmi_wrist_sensor.data import load_train, sensor_columns, sequence_table, target_gestures
 from cmi_wrist_sensor.evaluation import cmi_f1
-from cmi_wrist_sensor.models import build_model
+from cmi_wrist_sensor.models import build_model, is_sequence_model
 from cmi_wrist_sensor.preprocess import cache_path, load_table
 from cmi_wrist_sensor.tracking import log_result
 
@@ -63,13 +63,27 @@ def run_cv(cfg: Config, *, log: bool = True) -> dict[str, float]:
     has_extra = has_extra.reindex(seqs.index).fillna(False).astype(bool)
 
     scores, models = {}, {}
+    sequence_model = is_sequence_model(cfg)
     for view in ("imu", "full"):
-        X = load_table(cache_path(cfg, view)).reindex(seqs.index)
-        oof = _cv(X, y, fold, cfg)
+        if sequence_model:
+            from cmi_wrist_sensor.models import seq_nn
+            from cmi_wrist_sensor.sequences import load_windows
+
+            w = load_windows(cache_path(cfg, view))
+            order = pd.Index(w.ids).get_indexer(seqs.index)
+            if (order < 0).any():
+                raise ValueError("window cache does not cover every sequence; rerun preprocess")
+            w = w.take(order)
+            seed = cfg.get("cv", {}).get("seed", 0)
+            oof, models[view] = seq_nn.cross_validate(w, y, fold, cfg["model"], seed)
+        else:
+            X = load_table(cache_path(cfg, view)).reindex(seqs.index)
+            oof = _cv(X, y, fold, cfg)
         mask = has_extra if view == "full" else pd.Series(True, index=seqs.index)
         if mask.any():
             scores[f"cv_{view}"] = cmi_f1(y[mask].tolist(), oof[mask].tolist(), targets, non_target)
-        models[view] = build_model(cfg).fit(X, y)
+        if not sequence_model:
+            models[view] = build_model(cfg).fit(X, y)
         print(
             f"[train] {view}: CV {scores.get(f'cv_{view}', float('nan')):.4f} "
             f"({int(mask.sum())} sequences)"

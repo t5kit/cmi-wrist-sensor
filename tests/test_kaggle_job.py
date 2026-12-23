@@ -73,3 +73,16 @@ def test_job_stops_when_folds_differ(built_job, fake_env):
     assert proc.returncode != 0
     assert "differs" in proc.stderr
     assert not (Path(env["CMI_OUTPUT_ROOT"]) / out.name).exists()  # train never ran
+
+
+def test_gpu_needs_an_explicit_flag(fake_env, monkeypatch, capsys):
+    monkeypatch.setenv("KAGGLE_USERNAME", "someone")
+    called = []
+    monkeypatch.setattr(kaggle_job, "_kaggle", lambda *a: called.append(a) or 0)
+    monkeypatch.setattr(kaggle_job, "build_job", lambda cfg, exp: Path("x"))
+    cfg = load_config("exp010")
+    assert kaggle_job.push_job(cfg, "exp010") == 1
+    assert not called and "--gpu" in capsys.readouterr().out
+    assert kaggle_job.push_job(cfg, "exp010", gpu=True) == 0
+    assert called[-1][-2:] == ("--accelerator", "NvidiaTeslaT4")
+    assert kaggle_job.push_job(load_config("exp002"), "exp002", gpu=True) == 1

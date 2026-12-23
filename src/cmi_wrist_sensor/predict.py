@@ -46,6 +46,9 @@ class Predictor:
             seq = seq.sort_values(self.c["order"], kind="stable")
         cols = self._columns(list(seq.columns))
         view = "full" if has_extra_sensors(seq, cols) else "imu"
+        model = self.models[view]
+        if isinstance(model, dict) and model.get("kind") == "sequence":
+            return self._predict_sequence(seq, cols, view, model)
         feats = sequence_features(
             seq,
             cols,
@@ -56,9 +59,34 @@ class Predictor:
             phase_value=self.c.get("phase_gesture_value", "Gesture"),
             device=self.device,
         )
-        model = self.models[view]
         X = pd.DataFrame([feats]).reindex(columns=model.feature_names_in_)
         return str(model.predict(X)[0])
+
+    def _predict_sequence(self, seq: pd.DataFrame, cols, view: str, model: dict) -> str:
+        import numpy as np
+
+        from cmi_wrist_sensor.models.seq_nn import ensemble_predict
+        from cmi_wrist_sensor.sequences import Windows, sequence_channels, to_window
+
+        values, names = sequence_channels(
+            seq,
+            cols,
+            self.features_cfg,
+            use_extra=(view == "full"),
+            device=self.device,
+            tof_no_response=self.c["tof_no_response"],
+        )
+        x, mask = to_window(values, int(self.features_cfg["window"]))
+        expected = model["names"]
+        if names != expected:  # e.g. a sensor column absent entirely: align by name
+            pos = {n: i for i, n in enumerate(names)}
+            aligned = np.full((x.shape[0], len(expected)), np.nan, dtype=np.float32)
+            for j, n in enumerate(expected):
+                if n in pos:
+                    aligned[:, j] = x[:, pos[n]]
+            x = np.where(mask[:, None], aligned, 0.0).astype(np.float32)
+        w = Windows(ids=np.array(["_"]), x=x[None], mask=mask[None], names=expected)
+        return str(ensemble_predict(model, w)[0])
 
     def predict_frame(
         self, df: pd.DataFrame, demographics: pd.DataFrame | None = None

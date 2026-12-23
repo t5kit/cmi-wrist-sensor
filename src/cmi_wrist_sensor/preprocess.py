@@ -31,6 +31,24 @@ def cache_path(cfg: Config, view: str) -> Path:
     return cfg.processed_root / f"features_{cfg['features']['name']}_{view}_{digest}.npz"
 
 
+def is_window_features(cfg: Config) -> bool:
+    return cfg["features"]["name"] == "sequence_window"
+
+
+def windows_for(df: pd.DataFrame, cfg: Config, view: str):
+    from cmi_wrist_sensor.sequences import build_windows
+
+    check_available_at_inference(cfg["features"], cfg["columns"])
+    return build_windows(
+        df,
+        sensor_columns(list(df.columns), cfg),
+        cfg["features"],
+        cfg["columns"],
+        use_extra=(view == "full"),
+        device=cfg.get("device") or {},
+    )
+
+
 def features_for(df: pd.DataFrame, cfg: Config, view: str) -> pd.DataFrame:
     c = cfg["columns"]
     check_available_at_inference(cfg["features"], c)
@@ -73,6 +91,14 @@ def run_preprocess(cfg: Config, *, overwrite: bool = False) -> dict[str, Path]:
     t0 = time.time()
     df = maybe_mirror(load_train(cfg), cfg, "train")
     for view, path in paths.items():
+        if is_window_features(cfg):
+            from cmi_wrist_sensor.sequences import save_windows
+
+            w = windows_for(df, cfg, view)
+            save_windows(w, path)
+            n, t, c = w.x.shape
+            print(f"[preprocess] {view}: {n} sequences x {t} samples x {c} channels -> {path}")
+            continue
         table = features_for(df, cfg, view)
         save_table(table, path)
         print(

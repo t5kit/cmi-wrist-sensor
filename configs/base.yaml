@@ -12,6 +12,7 @@ columns:
   order: sequence_counter
   target: gesture
   sequence_type: sequence_type   # "Target" (BFRB-like) / "Non-Target"
+  orientation: orientation       # body posture of the sequence (train only; auxiliary target)
   phase: phase                   # per row: "Transition" or "Gesture"
   phase_gesture_value: Gesture   # value of `phase` on the rows where the gesture is performed
   # Columns present in train.csv but not in test.csv. Features must not depend on them.

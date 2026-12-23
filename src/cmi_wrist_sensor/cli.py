@@ -116,7 +116,7 @@ def cmd_kaggle(args: argparse.Namespace) -> int:
         kaggle_job.build_job(cfg, args.exp)
         return 0
     if args.action == "push":
-        return kaggle_job.push_job(cfg, args.exp)
+        return kaggle_job.push_job(cfg, args.exp, gpu=args.gpu)
     if args.action == "status":
         return kaggle_job.job_status(cfg)
     return kaggle_job.fetch_output(cfg)
@@ -148,6 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
     add("results", cmd_results)
     p = sub.add_parser("kaggle", help="run preprocess + train as a private Kaggle notebook")
     p.add_argument("action", choices=["deps", "build", "push", "status", "fetch"])
+    p.add_argument("--gpu", action="store_true", help="allow GPU quota (push only)")
     p.add_argument("--exp", required=True, help="experiment config (short name or file)")
     p.set_defaults(func=cmd_kaggle)
     return parser

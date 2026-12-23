@@ -15,6 +15,9 @@ folds.csv by SHA-256: only the hash leaves this machine, never the folds. If the
 example a different scikit-learn version), the job stops instead of reporting a CV score that
 is not comparable.
 
+An experiment that sets `kaggle.accelerator` (e.g. NvidiaTeslaT4) runs on a GPU, but only when
+pushed with `--gpu`: GPU quota is limited, so using it is always an explicit choice.
+
 kaggle_jobs/ contains the Kaggle account name and is ignored by git.
 """
 
@@ -200,7 +203,7 @@ def build_job(cfg: Config, exp_arg: str, *, wheel: Path | None = None) -> Path:
         "language": "python",
         "kernel_type": "script",
         "is_private": True,
-        "enable_gpu": False,
+        "enable_gpu": bool(accelerator(cfg)),
         "enable_tpu": False,
         "enable_internet": False,
         "competition_sources": [cfg["competition"]["kaggle_slug"]],
@@ -211,7 +214,8 @@ def build_job(cfg: Config, exp_arg: str, *, wheel: Path | None = None) -> Path:
     dirty = _git("status", "--porcelain")
     job = {"git_commit": _git("rev-parse", "--short", "HEAD"), "git_dirty": bool(dirty)}
     (out / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
-    print(f"[kaggle] built {out} (CPU, private, no internet)")
+    hw = f"GPU {accelerator(cfg)}" if accelerator(cfg) else "CPU"
+    print(f"[kaggle] built {out} ({hw}, private, no internet)")
     return out
 
 
@@ -224,9 +228,21 @@ def _kaggle_quiet(*args: str) -> int:
     return subprocess.run(cmd, check=False, capture_output=True).returncode
 
 
-def push_job(cfg: Config, exp_arg: str) -> int:
+def accelerator(cfg: Config) -> str | None:
+    return (cfg.get("kaggle") or {}).get("accelerator")
+
+
+def push_job(cfg: Config, exp_arg: str, *, gpu: bool = False) -> int:
+    acc = accelerator(cfg)
+    if acc and not gpu:
+        print(f"[kaggle] {cfg.experiment_name} asks for a GPU ({acc}); add --gpu to use GPU quota")
+        return 1
+    if gpu and not acc:
+        print("[kaggle] --gpu given but the experiment sets no kaggle.accelerator")
+        return 1
     out = build_job(cfg, exp_arg)
-    return _kaggle("kernels", "push", "-p", str(out))
+    extra = ["--accelerator", acc] if acc else []
+    return _kaggle("kernels", "push", "-p", str(out), *extra)
 
 
 def job_status(cfg: Config) -> int:
