@@ -58,6 +58,7 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   cv_full 0.8437, cv_mixed 0.8125 (+0.006 vs exp012). Kaggle T4, training ~24 min. The gain is
   all in the all-sensor view (+0.010), as expected; the IMU-only view is unaffected by the
   change and moved by +0.001 (run-to-run noise). Keep it.
+- [ ] exp014 = exp013 + weight EMA (decay 0.999). Kaggle T4.
 - [ ] First late submission to confirm the evaluation API wrapper
 - [ ] Read the top public solutions and pick a main approach
 

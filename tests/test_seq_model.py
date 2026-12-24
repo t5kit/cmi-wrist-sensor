@@ -123,3 +123,17 @@ def test_drop_sensors_blanks_whole_samples():
     assert set(per_sample.unique().tolist()) <= {0.0, 30.0}
     assert 0.15 < (per_sample == 0).float().mean() < 0.45
     assert torch.equal(drop_sensors(x, 0.0), x)
+
+
+def test_sequence_model_trains_with_weight_ema(fake_env):
+    cfg = yaml.safe_load(resolve_config("exp014", "exp").read_text())
+    assert cfg["model"]["params"]["ema"] > 0
+    cfg["experiment"]["name"] = "exp014_tiny"
+    cfg["features"]["window"] = 48
+    cfg["model"]["params"].update(hidden=16, cnn_channels=8, epochs=3, batch_size=16, ema=0.9)
+    path = fake_env / "exp014_tiny.yaml"
+    path.write_text(yaml.safe_dump(cfg))
+    assert main(["split"]) == 0
+    assert main(["preprocess", "--exp", str(path)]) == 0
+    assert main(["train", "--exp", str(path), "--no-log"]) == 0
+    assert main(["predict", "--exp", str(path)]) == 0
