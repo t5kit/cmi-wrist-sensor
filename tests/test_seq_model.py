@@ -101,13 +101,25 @@ def test_stretch_by_one_is_identity():
 
 
 def test_sequence_model_trains_with_augmentation(fake_env):
-    cfg = yaml.safe_load(resolve_config("exp011", "exp").read_text())
-    cfg["experiment"]["name"] = "exp011_tiny"
+    cfg = yaml.safe_load(resolve_config("exp013", "exp").read_text())
+    cfg["experiment"]["name"] = "exp013_tiny"
     cfg["features"]["window"] = 48
     cfg["model"]["params"].update(hidden=16, cnn_channels=8, epochs=3, batch_size=16, lr=0.01)
-    path = fake_env / "exp011_tiny.yaml"
+    path = fake_env / "exp013_tiny.yaml"
     path.write_text(yaml.safe_dump(cfg))
     assert main(["split"]) == 0
     assert main(["preprocess", "--exp", str(path)]) == 0
     assert main(["train", "--exp", str(path), "--no-log"]) == 0
     assert main(["predict", "--exp", str(path)]) == 0
+
+
+def test_drop_sensors_blanks_whole_samples():
+    from cmi_wrist_sensor.models.seq_nn import drop_sensors
+
+    torch.manual_seed(0)
+    x = torch.ones(200, 10, 3)
+    out = drop_sensors(x, 0.3)
+    per_sample = out.sum(dim=(1, 2))
+    assert set(per_sample.unique().tolist()) <= {0.0, 30.0}
+    assert 0.15 < (per_sample == 0).float().mean() < 0.45
+    assert torch.equal(drop_sensors(x, 0.0), x)

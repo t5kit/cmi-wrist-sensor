@@ -51,6 +51,9 @@ DEFAULTS = {
     "aug_noise": 0.05,
     "aug_mixup_prob": 0.0,  # mix with another training sample of the same gesture
     "aug_mixup_alpha": 0.4,  # Beta(a, a); the label is unchanged
+    # All-sensor view only: blank the whole thermopile/ToF input of a sample (as if those
+    # sensors were missing), so the model cannot lean on them alone.
+    "aug_sensor_drop_prob": 0.0,
 }
 
 
@@ -232,6 +235,17 @@ def augment(x, mask, phase, y, params: dict):
     return x, mask, phase
 
 
+def drop_sensors(x_extra, prob: float):
+    """Zero the thermopile/ToF input of each sample with probability `prob`.
+
+    Zero is what a missing value becomes after normalization, so a dropped sample looks like
+    a recording without those sensors.
+    """
+    torch = _torch()
+    keep = torch.rand(x_extra.shape[0], device=x_extra.device) >= prob
+    return x_extra * keep[:, None, None].to(x_extra.dtype)
+
+
 def _uses_augmentation(params: dict) -> bool:
     return any(float(params.get(k, 0.0)) > 0 for k in DEFAULTS if k.endswith("_prob"))
 
@@ -290,6 +304,8 @@ def train_one(
             if augmenting:
                 xb, m, pb = augment(torch.cat([xi, xe], dim=2), m, pb, yb, params)
                 xi, xe = xb[:, :, : xi.shape[2]], xb[:, :, xi.shape[2] :]
+            if params["aug_sensor_drop_prob"] and xe.shape[2]:
+                xe = drop_sensors(xe, float(params["aug_sensor_drop_prob"]))
             g, ph, ori = net(xi, xe, m)
             loss = ce(g, yb)
             if pb is not None and params["aux_phase_weight"]:

@@ -54,6 +54,7 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
 - [x] exp012 = exp011 with 80 epochs instead of 40: cv_imu 0.7805, cv_full 0.8336, cv_mixed
   0.8070 (+0.004 vs exp011). Kaggle T4, training ~24 min. Longer training helps a little but
   doubles the cost; keep 80 epochs as the new base and look elsewhere for larger gains.
+- [ ] exp013 = exp012 + thermopile/ToF dropout (p=0.3) in the all-sensor view. Kaggle T4.
 - [ ] First late submission to confirm the evaluation API wrapper
 - [ ] Read the top public solutions and pick a main approach
 

@@ -1,0 +1,43 @@
+# exp012 plus sensor dropout (the only change): in the all-sensor view, the whole thermopile/ToF
+# input of a training sample is blanked with probability 0.3, as if those sensors were missing.
+# The IMU-only view has no such input and is unaffected (it should match exp012 up to noise).
+experiment:
+  name: exp013_seq_sensor_dropout
+  description: exp012 + random thermopile/ToF dropout in the all-sensor view
+
+preprocess:
+  mirror_left_handed: true
+
+features:
+  name: sequence_window
+  window: 128
+  gesture_phase_stats: false
+  imu_magnitude: true
+  imu_derived: [linear_acc, angular_velocity, jerk]
+
+model:
+  type: seq_cnn_gru
+  params:
+    hidden: 128
+    cnn_channels: 64
+    dropout: 0.2
+    epochs: 80
+    batch_size: 64
+    lr: 0.001
+    weight_decay: 0.01
+    warmup_epochs: 1
+    aux_phase_weight: 0.3
+    aux_orientation_weight: 0.1
+    ema: 0.0
+    aug_stretch_prob: 0.5
+    aug_stretch: 0.2
+    aug_scale_prob: 0.5
+    aug_scale: 0.1
+    aug_noise_prob: 0.5
+    aug_noise: 0.05
+    aug_mixup_prob: 0.3
+    aug_mixup_alpha: 0.4
+    aug_sensor_drop_prob: 0.3
+
+kaggle:
+  accelerator: NvidiaTeslaT4   # needs `cmi kaggle push --gpu` (GPU quota is limited)
