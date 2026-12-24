@@ -108,6 +108,9 @@ else:
     )
     out = pl.read_parquet("submission.parquet")  # written by the gateway to the working dir
     print(f"[submission] local gateway answered {{out.height}} sequences, columns {{out.columns}}")
+    import shutil
+
+    shutil.rmtree(work / "_deps", ignore_errors=True)  # keep the notebook output small
 '''
 
 
