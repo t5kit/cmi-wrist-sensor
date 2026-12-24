@@ -3,34 +3,21 @@
 This is a code competition: the submission is a Kaggle notebook that runs without internet within
 9 hours and answers the competition's evaluation API, which serves one sequence at a time.
 
-Approach:
+The notebook is generated, not written by hand: `cmi kaggle sub-build --exp <exp>` writes
+`kaggle_jobs/<exp>_sub/` (see `src/cmi_wrist_sensor/kaggle_submit.py`). It
 
-- Build a wheel of this package (`uv build`; the configs are bundled inside the wheel) and upload
-  it, together with `outputs/<exp>/model.joblib`, as a private Kaggle Dataset.
-- Keep the notebook thin: install the wheel, create a `Predictor`, and hand its `predict_one` to
-  the inference server. No logic lives in the notebook.
+- installs the package (embedded as a wheel) and the pinned libraries (private dependency
+  dataset), exactly as the training job does;
+- loads `outputs/<exp>/model.joblib` from the attached output of the training job
+  (`cmi kaggle push`), so the model is never uploaded again;
+- hands `Predictor.predict_one` to `kaggle_evaluation.cmi_inference_server.CMIInferenceServer`.
 
-```python
-!pip install --no-index --no-deps /kaggle/input/<your-dataset>/cmi_wrist_sensor-*.whl
+On a normal run it answers a local gateway on the two public test sequences; when Kaggle scores
+a submission (`KAGGLE_IS_COMPETITION_RERUN`) it serves the hidden test set. No logic lives in
+the notebook.
 
-import pandas as pd
-import polars as pl
-import kaggle_evaluation.cmi_inference_server
-
-from cmi_wrist_sensor.config import load_config
-from cmi_wrist_sensor.predict import Predictor
-
-cfg = load_config("exp000", paths="kaggle")
-predictor = Predictor("/kaggle/input/<your-dataset>/model.joblib", cfg.raw)
-
-
-def predict(sequence: pl.DataFrame, demographics: pl.DataFrame) -> str:
-    return predictor.predict_one(sequence.to_pandas(), demographics.to_pandas())
-
-
-server = kaggle_evaluation.cmi_inference_server.CMIInferenceServer(predict)
-server.serve()  # when scoring; use server.run_local_gateway(...) to test, see the official demo notebook
+```bash
+uv run cmi kaggle sub-push   --exp exp013
+uv run cmi kaggle sub-status --exp exp013
+uv run cmi kaggle submit     --exp exp013
 ```
-
-Check the exact module and class names against the competition's official demo notebook before
-the first submission.

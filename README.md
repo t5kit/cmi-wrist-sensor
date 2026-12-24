@@ -60,6 +60,19 @@ uv run cmi kaggle status --exp exp000
 uv run cmi kaggle fetch  --exp exp000   # model -> outputs/<exp>/, CV result -> results.jsonl
 ```
 
+GPU experiments (those that set `kaggle.accelerator`) also need `push --gpu`.
+
+To submit (a code competition, so the submission is a notebook): the submission notebook reads
+the model from the training job's output on Kaggle (nothing is uploaded again), and a normal run
+answers the evaluation API on the public test sequences first, so a broken notebook shows up
+before it is submitted:
+
+```bash
+uv run cmi kaggle sub-push   --exp exp013   # build kaggle_jobs/<exp>_sub/ and run it once
+uv run cmi kaggle sub-status --exp exp013
+uv run cmi kaggle submit     --exp exp013   # submit that notebook version
+```
+
 `--exp` and `--paths` accept short names (`exp000`, `kaggle`) or file paths.
 Paths can also be set with `CMI_DATA_ROOT`, `CMI_PROCESSED_ROOT`, `CMI_OUTPUT_ROOT`.
 

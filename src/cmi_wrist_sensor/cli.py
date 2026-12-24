@@ -7,6 +7,7 @@
   cmi predict --exp <yaml>         a CSV of sequences (default: test.csv) -> predictions.csv
   cmi results                      list logged experiments
   cmi kaggle <deps|build|push|status|fetch> --exp <yaml>
+  cmi kaggle <sub-build|sub-push|sub-status|submit> --exp <yaml>
                                    run preprocess + train as a private Kaggle notebook (CPU)
 
 Common option: --paths kaggle (default: local). --exp / --paths accept short names or file paths.
@@ -107,9 +108,18 @@ def cmd_results(args: argparse.Namespace) -> int:
 
 
 def cmd_kaggle(args: argparse.Namespace) -> int:
-    from cmi_wrist_sensor import kaggle_job
+    from cmi_wrist_sensor import kaggle_job, kaggle_submit
 
     cfg = load_config(args.exp)  # local paths: folds.csv and outputs/ live on this machine
+    if args.action == "sub-build":
+        kaggle_submit.build_submission(cfg, args.exp)
+        return 0
+    if args.action == "sub-push":
+        return kaggle_submit.push_submission(cfg, args.exp)
+    if args.action == "sub-status":
+        return kaggle_submit.submission_status(cfg)
+    if args.action == "submit":
+        return kaggle_submit.submit(cfg)
     if args.action == "deps":
         return kaggle_job.push_deps()
     if args.action == "build":
@@ -147,7 +157,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model", help="default: outputs/<exp>/model.joblib")
     add("results", cmd_results)
     p = sub.add_parser("kaggle", help="run preprocess + train as a private Kaggle notebook")
-    p.add_argument("action", choices=["deps", "build", "push", "status", "fetch"])
+    p.add_argument(
+        "action",
+        choices=[
+            "deps",
+            "build",
+            "push",
+            "status",
+            "fetch",
+            "sub-build",
+            "sub-push",
+            "sub-status",
+            "submit",
+        ],
+    )
     p.add_argument("--gpu", action="store_true", help="allow GPU quota (push only)")
     p.add_argument("--exp", required=True, help="experiment config (short name or file)")
     p.set_defaults(func=cmd_kaggle)

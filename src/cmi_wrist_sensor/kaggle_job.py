@@ -261,7 +261,8 @@ def import_output(cfg: Config, src: Path, *, results_path: Path = DEFAULT_RESULT
     job_file = job_dir(cfg) / "job.json"
     if job_file.exists():
         record.update(json.loads(job_file.read_text(encoding="utf-8")))
-    record["notes"] = (record.get("notes") or "") + "run on Kaggle (CPU)"
+    hw = accelerator(cfg) or "CPU"
+    record["notes"] = (record.get("notes") or "") + f"run on Kaggle ({hw})"
     results_path = Path(results_path)
     results_path.parent.mkdir(parents=True, exist_ok=True)
     with results_path.open("a", encoding="utf-8") as f:
