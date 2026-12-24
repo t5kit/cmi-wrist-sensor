@@ -58,7 +58,10 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   cv_full 0.8437, cv_mixed 0.8125 (+0.006 vs exp012). Kaggle T4, training ~24 min. The gain is
   all in the all-sensor view (+0.010), as expected; the IMU-only view is unaffected by the
   change and moved by +0.001 (run-to-run noise). Keep it.
-- [ ] exp014 = exp013 + weight EMA (decay 0.999). Kaggle T4.
+- [x] exp014 = exp013 + weight EMA (decay 0.999): cv_imu 0.7804, cv_full 0.8431, cv_mixed
+  0.8117 (-0.001 vs exp013, within run-to-run noise). Kaggle T4, training ~25 min. No gain:
+  the cosine schedule already ends at a learning rate near 0, so the last weights are already
+  smooth. Drop it; exp013 stays the base.
 - [ ] First late submission to confirm the evaluation API wrapper
 - [ ] Read the top public solutions and pick a main approach
 
