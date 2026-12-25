@@ -7,6 +7,10 @@ is described per device in `device.mirror` (configs/base.yaml):
           components that change under the mirror)
   swap    pairs of sensors that trade places (e.g. the left and right thermopiles); a name
           matches the column itself or every column that starts with "<name>_"
+  flip_frames
+          per ToF sensor, how its 8x8 frame is mirrored after the swap: "cols" (left-right)
+          or "rows" (top-bottom); pixel k sits at row k // 8, column k % 8. Swapped sensors
+          must flip the same way, so the mirror stays its own inverse.
 
 Applying the mirror twice gives the original recording back.
 """
@@ -20,6 +24,26 @@ from cmi_wrist_sensor.config import Config
 
 def _matching(columns: list[str], name: str) -> list[str]:
     return [c for c in columns if c == name or c.startswith(name + "_")]
+
+
+FRAME_SIDE = 8
+
+
+def _frame_permutation(how: str) -> list[int]:
+    """Source pixel for each destination pixel of a mirrored 8x8 frame."""
+    n = FRAME_SIDE
+    if how == "cols":
+        return [r * n + (n - 1 - c) for r in range(n) for c in range(n)]
+    if how == "rows":
+        return [(n - 1 - r) * n + c for r in range(n) for c in range(n)]
+    raise ValueError(f"flip_frames: unknown flip {how!r} (use 'cols' or 'rows')")
+
+
+def _check_flips(mirror_cfg: dict) -> None:
+    flips = mirror_cfg.get("flip_frames") or {}
+    for a, b in mirror_cfg.get("swap", []):
+        if flips.get(a) != flips.get(b):
+            raise ValueError(f"swapped sensors {a!r} and {b!r} must flip their frames the same way")
 
 
 def mirror(df: pd.DataFrame, mirror_cfg: dict, rows: pd.Series | None = None) -> pd.DataFrame:
@@ -46,6 +70,13 @@ def mirror(df: pd.DataFrame, mirror_cfg: dict, rows: pd.Series | None = None) ->
         values = out.loc[rows, left + right].to_numpy(copy=True)
         out.loc[rows, left] = values[:, len(left) :]
         out.loc[rows, right] = values[:, : len(left)]
+    _check_flips(mirror_cfg)
+    for name, how in (mirror_cfg.get("flip_frames") or {}).items():
+        pix = [f"{name}_v{k}" for k in range(FRAME_SIDE * FRAME_SIDE)]
+        if not set(pix) <= set(cols):
+            continue  # sensor absent (or not stored per pixel)
+        values = out.loc[rows, pix].to_numpy(copy=True)
+        out.loc[rows, pix] = values[:, _frame_permutation(how)]
     return out
 
 

@@ -40,6 +40,11 @@ device:
   mirror:
     negate: [acc_x, rot_y, rot_z]
     swap: [[thm_3, thm_5], [tof_3, tof_5]]
+    # In-frame mirror of each ToF sensor, after the swap. Checked on train.csv (gesture phase):
+    # per-pixel response rate and mean distance of left-handed frames match right-handed ones
+    # down to the noise level of two random right-handed groups only with these flips (sensors
+    # 1, 2, 4: left-right; 3, 5: top-bottom). Per-sensor mean/min are not affected.
+    flip_frames: {tof_1: cols, tof_2: cols, tof_3: rows, tof_4: cols, tof_5: rows}
 
 metric:
   # Mean of (1) binary F1 on target vs non-target and (2) macro F1 over gestures where all

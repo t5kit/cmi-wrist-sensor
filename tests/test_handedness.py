@@ -74,3 +74,33 @@ def test_exp001_end_to_end_and_predictor_needs_demographics(fake_env):
     assert isinstance(predictor.predict_one(seq, demo), str)
     with pytest.raises(ValueError, match="demographics"):
         predictor.predict_one(seq)
+
+
+def test_flip_frames_mirror_pixels_and_stay_an_involution():
+    import numpy as np
+    import pandas as pd
+
+    from cmi_wrist_sensor.handedness import mirror
+
+    pix = {f"tof_{s}_v{k}": [float(100 * s + k)] for s in (1, 3, 5) for k in range(64)}
+    df = pd.DataFrame(pix)
+    cfg = {
+        "swap": [["tof_3", "tof_5"]],
+        "flip_frames": {"tof_1": "cols", "tof_3": "rows", "tof_5": "rows"},
+    }
+    out = mirror(df, cfg)
+    assert out["tof_1_v0"].iloc[0] == 107 and out["tof_1_v7"].iloc[0] == 100  # row 0 reversed
+    assert out["tof_3_v0"].iloc[0] == 500 + 56  # from tof_5, bottom row moved to the top
+    np.testing.assert_array_equal(mirror(out, cfg).to_numpy(), df.to_numpy())
+
+
+def test_swapped_sensors_must_flip_alike():
+    import pandas as pd
+    import pytest
+
+    from cmi_wrist_sensor.handedness import mirror
+
+    df = pd.DataFrame({f"tof_{s}_v{k}": [1.0] for s in (3, 5) for k in range(64)})
+    cfg = {"swap": [["tof_3", "tof_5"]], "flip_frames": {"tof_3": "rows", "tof_5": "cols"}}
+    with pytest.raises(ValueError, match="same way"):
+        mirror(df, cfg)

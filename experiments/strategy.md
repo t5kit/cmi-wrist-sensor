@@ -66,7 +66,16 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   ToF frame (all-sensor view): cv_imu 0.7807, cv_full 0.8490, cv_mixed 0.8149 (+0.002 vs
   exp013; cv_full +0.005, cv_imu unchanged as expected). Kaggle T4, training ~54 min (2.3x
   exp013). A real but small gain for the cost; keep it as the new best, and fix the in-frame
-  mirroring below before judging ToF images further. Known gap: handedness mirroring swaps whole ToF sensors
+  mirroring below before judging ToF images further.
+- [x] In-frame ToF mirror (CPU analysis on train.csv, gesture phase, aggregates only): for each
+  sensor, compared the per-pixel response rate and mean distance of left-handed frames (after
+  the 3 <-> 5 swap) with right-handed ones under six flips/rotations, against a noise floor from
+  two random right-handed groups of the same size (0.049-0.059). Best per sensor, all at the
+  noise floor: tof_1 cols 0.058 (none 0.203), tof_2 cols 0.042 (0.155), tof_3 rows 0.049
+  (0.082), tof_4 cols 0.070 (0.244; rot180 0.070), tof_5 rows 0.056 (0.258). Added as
+  `device.mirror.flip_frames`; the package's mirror reproduces these gaps. Per-sensor mean/min
+  are unchanged, so only pixel-level experiments (exp015+) are affected.
+- [ ] exp016 = exp015 with the in-frame mirror. Kaggle T4 (~55 min). Known gap: handedness mirroring swaps whole ToF sensors
   (tof_3 <-> tof_5) but does not flip pixels inside a frame; until the in-frame axis is checked,
   left-handed frames are seen mirrored. Kaggle T4.
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
