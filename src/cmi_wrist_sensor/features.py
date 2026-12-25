@@ -91,11 +91,15 @@ def channels(
     tof_no_response: float,
     imu_derived: list[str] | tuple[str, ...] = (),
     device: dict | None = None,
+    tof_pixels: bool = False,
 ) -> tuple[np.ndarray, list[str]]:
     """Channel matrix (time, channels) and channel names for one sequence.
 
     ToF pixels are reduced to per-sensor mean and min distance over responding pixels, which
-    keeps the feature count manageable and is robust to individual dead pixels.
+    keeps the feature count manageable and is robust to individual dead pixels. With
+    `tof_pixels`, every pixel is also kept as its own channel (`<sensor>_v<k>`, pixel order
+    k = 0..63 as in the data; no-response pixels become missing), for models that read each
+    sensor's frame as an image.
     """
     blocks, names = [seq[cols.imu].to_numpy(dtype=float)], list(cols.imu)
     acc = [c for c in cols.imu if c.startswith("acc_")]
@@ -117,6 +121,15 @@ def channels(
             with _quiet_nan_warnings():
                 blocks.append(np.stack([np.nanmean(pix, axis=1), np.nanmin(pix, axis=1)], axis=1))
             names += [f"{sensor}_mean", f"{sensor}_min"]
+        if tof_pixels:
+            for sensor in sensors:
+                px = sorted(
+                    (c for c in cols.tof if c.startswith(sensor + "_v")),
+                    key=lambda c: int(c.rsplit("_v", 1)[1]),
+                )
+                pix = seq[px].to_numpy(dtype=float)
+                blocks.append(np.where(pix == tof_no_response, np.nan, pix))
+                names += px
     return np.concatenate(blocks, axis=1), names
 
 

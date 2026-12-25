@@ -14,7 +14,7 @@ import pandas as pd
 
 TARGET = ["Above ear - pull hair", "Neck - scratch", "Cheek - pinch skin"]
 NON_TARGET = ["Wave hello", "Text on phone", "Drink from bottle/cup"]
-N_TOF_SENSORS, N_TOF_PIXELS = 5, 4  # the real device has 64 pixels per ToF sensor
+N_TOF_SENSORS, N_TOF_PIXELS = 5, 64  # as on the real device (8x8 per ToF sensor)
 
 
 def _sequence(rng, sid, subject, gesture, k, with_extra) -> pd.DataFrame:

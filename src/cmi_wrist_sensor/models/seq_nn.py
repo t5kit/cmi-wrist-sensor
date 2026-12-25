@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import copy
 import math
+import re
 import time
 
 import numpy as np
@@ -42,6 +43,9 @@ DEFAULTS = {
     "aux_phase_weight": 0.3,
     "aux_orientation_weight": 0.1,
     "ema": 0.0,  # 0 disables the weight EMA
+    # Read each ToF sensor's 8x8 frame with a small 2D CNN (needs `features.tof_pixels`).
+    "tof_frames": False,
+    "tof_frame_channels": 16,
     # Training-time augmentation, per sample in each batch; a probability of 0 turns it off.
     "aug_stretch_prob": 0.0,  # time stretch around the window end (the gesture stays last)
     "aug_stretch": 0.2,  # factor drawn from [1 - a, 1 + a]
@@ -61,6 +65,29 @@ def split_channels(names: list[str]) -> tuple[list[int], list[int]]:
     imu = [i for i, n in enumerate(names) if not n.startswith(EXTRA_PREFIXES)]
     extra = [i for i, n in enumerate(names) if n.startswith(EXTRA_PREFIXES)]
     return imu, extra
+
+
+TOF_PIXEL = re.compile(r"^(tof_\d+)_v(\d+)$")
+TOF_SIDE = 8  # each ToF sensor is an 8x8 grid; pixel k sits at row k // 8, column k % 8
+
+
+def tof_pixel_layout(extra_names: list[str]) -> list[list[int]]:
+    """Positions (within the extra channels) of each ToF sensor's pixels, in pixel order.
+
+    Empty when the pixels are not individual channels. A sensor is used as an image only when
+    all of its 64 pixels are present.
+    """
+    by_sensor: dict[str, dict[int, int]] = {}
+    for pos, name in enumerate(extra_names):
+        m = TOF_PIXEL.match(name)
+        if m:
+            by_sensor.setdefault(m.group(1), {})[int(m.group(2))] = pos
+    n = TOF_SIDE * TOF_SIDE
+    return [
+        [pix[k] for k in range(n)]
+        for _, pix in sorted(by_sensor.items())
+        if sorted(pix) == list(range(n))
+    ]
 
 
 def fit_normalizer(x: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -94,9 +121,18 @@ def _torch():
     return torch
 
 
-def build_network(n_imu: int, n_extra: int, n_classes: int, n_orient: int, params: dict):
+def build_network(
+    n_imu: int,
+    n_extra: int,
+    n_classes: int,
+    n_orient: int,
+    params: dict,
+    tof_layout: list[list[int]] | None = None,
+):
+    """`tof_layout` (from `tof_pixel_layout`) turns on the per-frame ToF image encoder."""
     torch = _torch()
     nn = torch.nn
+    tof_layout = tof_layout or []
 
     class SE(nn.Module):
         def __init__(self, c: int, r: int = 8):
@@ -128,12 +164,44 @@ def build_network(n_imu: int, n_extra: int, n_classes: int, n_orient: int, param
     def branch(cin: int, c: int, dropout: float):
         return nn.Sequential(ResBlock(cin, c, 5, dropout), ResBlock(c, 2 * c, 3, dropout))
 
+    class TofFrames(nn.Module):
+        """Shared 2D CNN over each sensor's 8x8 frame at each time step -> (B, T, S * k)."""
+
+        def __init__(self, k: int):
+            super().__init__()
+            self.k = k
+            self.body = nn.Sequential(
+                nn.Conv2d(1, k // 2, 3, padding=1),
+                nn.BatchNorm2d(k // 2),
+                nn.ReLU(),
+                nn.MaxPool2d(2),  # 8x8 -> 4x4
+                nn.Conv2d(k // 2, k, 3, padding=1),
+                nn.BatchNorm2d(k),
+                nn.ReLU(),
+                nn.AdaptiveAvgPool2d(1),
+            )
+
+        def forward(self, pix):  # (B, T, S, 64)
+            b, t, n_s, _ = pix.shape
+            z = self.body(pix.reshape(b * t * n_s, 1, TOF_SIDE, TOF_SIDE))
+            return z.reshape(b, t, n_s * self.k)
+
+    pix_pos = [p for sensor in tof_layout for p in sensor]
+    pix_set = set(pix_pos)
+    other_pos = [i for i in range(n_extra) if i not in pix_set]
+    tof_k = int(params.get("tof_frame_channels", 16))
+
     class Net(nn.Module):
         def __init__(self):
             super().__init__()
             c, h, d = int(params["cnn_channels"]), int(params["hidden"]), float(params["dropout"])
             self.imu = branch(n_imu, c, d)
-            self.extra = branch(n_extra, c, d) if n_extra else None
+            self.frames = TofFrames(tof_k) if tof_layout else None
+            n_in = len(other_pos) + len(tof_layout) * tof_k if tof_layout else n_extra
+            if tof_layout:
+                self.register_buffer("pix_pos", torch.tensor(pix_pos, dtype=torch.long))
+                self.register_buffer("other_pos", torch.tensor(other_pos, dtype=torch.long))
+            self.extra = branch(n_in, c, d) if n_extra else None
             width = 2 * c * (2 if n_extra else 1)
             self.gru = nn.GRU(width, h, batch_first=True, bidirectional=True)
             self.drop = nn.Dropout(d)
@@ -145,6 +213,12 @@ def build_network(n_imu: int, n_extra: int, n_classes: int, n_orient: int, param
         def forward(self, x_imu, x_extra, mask):  # x: (B, T, C), mask: (B, T)
             z = self.imu(x_imu.transpose(1, 2))
             if self.extra is not None:
+                if self.frames is not None:
+                    b, t, _ = x_extra.shape
+                    pix = x_extra.index_select(2, self.pix_pos).reshape(b, t, len(tof_layout), -1)
+                    x_extra = torch.cat(
+                        [x_extra.index_select(2, self.other_pos), self.frames(pix)], dim=2
+                    )
                 z = torch.cat([z, self.extra(x_extra.transpose(1, 2))], dim=1)
             seq, _ = self.gru(z.transpose(1, 2))  # (B, T, 2h)
             seq = self.drop(seq)
@@ -270,9 +344,14 @@ def train_one(
     rng = np.random.default_rng(seed)
     dev = _device()
     imu_idx, extra_idx = split_channels(train.names)
+    tof_layout = (
+        tof_pixel_layout([train.names[i] for i in extra_idx]) if params["tof_frames"] else []
+    )
     mean, std = fit_normalizer(train.x, train.mask)
     data = _Data(train, mean, std, imu_idx, extra_idx)
-    net = build_network(len(imu_idx), len(extra_idx), n_classes, n_orient, params).to(dev)
+    net = build_network(len(imu_idx), len(extra_idx), n_classes, n_orient, params, tof_layout).to(
+        dev
+    )
     ema = copy.deepcopy(net) if params["ema"] else None
     opt = torch.optim.AdamW(net.parameters(), lr=params["lr"], weight_decay=params["weight_decay"])
     bs, epochs = int(params["batch_size"]), int(params["epochs"])
@@ -333,6 +412,7 @@ def train_one(
         "std": std,
         "imu_idx": imu_idx,
         "extra_idx": extra_idx,
+        "tof_layout": tof_layout,
         "n_classes": n_classes,
         "n_orient": n_orient,
         "params": params,
@@ -344,7 +424,12 @@ def predict_proba(state: dict, w: Windows, batch_size: int = 256) -> np.ndarray:
     dev = _device()
     p = state["params"]
     net = build_network(
-        len(state["imu_idx"]), len(state["extra_idx"]), state["n_classes"], state["n_orient"], p
+        len(state["imu_idx"]),
+        len(state["extra_idx"]),
+        state["n_classes"],
+        state["n_orient"],
+        p,
+        state.get("tof_layout"),
     )
     net.load_state_dict(state["state"])
     net.to(dev).eval()

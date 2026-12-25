@@ -137,3 +137,45 @@ def test_sequence_model_trains_with_weight_ema(fake_env):
     assert main(["preprocess", "--exp", str(path)]) == 0
     assert main(["train", "--exp", str(path), "--no-log"]) == 0
     assert main(["predict", "--exp", str(path)]) == 0
+
+
+def test_tof_pixel_layout():
+    from cmi_wrist_sensor.models.seq_nn import tof_pixel_layout
+
+    names = ["thm_1", "tof_1_mean"] + [f"tof_2_v{k}" for k in reversed(range(64))]
+    names += [f"tof_1_v{k}" for k in range(64)] + ["tof_3_v0"]  # tof_3 incomplete: not an image
+    layout = tof_pixel_layout(names)
+    assert len(layout) == 2
+    assert [names[p] for p in layout[0]] == [f"tof_1_v{k}" for k in range(64)]
+    assert [names[p] for p in layout[1]] == [f"tof_2_v{k}" for k in range(64)]
+    assert tof_pixel_layout(["thm_1", "tof_1_mean"]) == []
+
+
+def test_tof_frames_network_shapes():
+    from cmi_wrist_sensor.models.seq_nn import DEFAULTS, build_network
+
+    extra = ["thm_1"] + [f"tof_{s}_v{k}" for s in (1, 2) for k in range(64)]
+    layout = [[1 + k for k in range(64)], [65 + k for k in range(64)]]
+    net = build_network(4, len(extra), 5, 2, {**DEFAULTS, "hidden": 8, "cnn_channels": 4}, layout)
+    b, t = 3, 16
+    mask = torch.ones(b, t, dtype=torch.bool)
+    g, ph, ori = net(torch.randn(b, t, 4), torch.randn(b, t, len(extra)), mask)
+    assert g.shape == (b, 5) and ph.shape == (b, t) and ori.shape == (b, 2)
+
+
+def test_sequence_model_trains_with_tof_frames(fake_env):
+    cfg = yaml.safe_load(resolve_config("exp015", "exp").read_text())
+    cfg["experiment"]["name"] = "exp015_tiny"
+    cfg["features"]["window"] = 32
+    cfg["model"]["params"].update(hidden=8, cnn_channels=4, epochs=2, batch_size=16)
+    path = fake_env / "exp015_tiny.yaml"
+    path.write_text(yaml.safe_dump(cfg))
+    assert main(["split"]) == 0
+    assert main(["preprocess", "--exp", str(path)]) == 0
+    assert main(["train", "--exp", str(path), "--no-log"]) == 0
+    assert main(["predict", "--exp", str(path)]) == 0
+    model = load_config(str(path)).experiment_dir / "model.joblib"
+    import joblib
+
+    state = joblib.load(model)["models"]["full"]["folds"][0]
+    assert len(state["tof_layout"]) > 0

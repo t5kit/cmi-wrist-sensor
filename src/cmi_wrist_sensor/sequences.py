@@ -69,6 +69,7 @@ def sequence_channels(
         imu_magnitude=bool(features_cfg.get("imu_magnitude", True)),
         tof_no_response=tof_no_response,
         imu_derived=features_cfg.get("imu_derived") or (),
+        tof_pixels=bool(features_cfg.get("tof_pixels", False)),
         device=device,
     )
 
