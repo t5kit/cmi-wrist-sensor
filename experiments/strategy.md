@@ -75,8 +75,10 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   (0.082), tof_4 cols 0.070 (0.244; rot180 0.070), tof_5 rows 0.056 (0.258). Added as
   `device.mirror.flip_frames`; the package's mirror reproduces these gaps. Per-sensor mean/min
   are unchanged, so only pixel-level experiments (exp015+) are affected.
-- [ ] exp016 = exp015 with the in-frame mirror (exp015 ran before it, at 71432d8). Kaggle T4
-  (~55 min).
+- [x] exp016 = exp015 with the in-frame mirror (exp015 ran before it, at 71432d8): cv_imu
+  0.7820, cv_full 0.8566, cv_mixed 0.8193 (+0.004 vs exp015; cv_full +0.008, the IMU-only view
+  is unaffected and moved by +0.001, noise). Kaggle T4, training ~54 min. The mirror fix pays
+  off; with it, ToF frames add +0.013 cv_full over exp013. New best.
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
   private LB 0.8249 (CV cv_mixed 0.8125). The submission path works end to end, and LB sits a
   little above CV, so CV is a usable (slightly pessimistic) guide. The submission
