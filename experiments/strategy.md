@@ -62,8 +62,11 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   0.8117 (-0.001 vs exp013, within run-to-run noise). Kaggle T4, training ~25 min. No gain:
   the cosine schedule already ends at a learning rate near 0, so the last weights are already
   smooth. Drop it; exp013 stays the base.
-- [ ] exp015 = exp013 + ToF pixels as channels and a shared per-frame 2D CNN over each 8x8
-  ToF frame (all-sensor view). Known gap: handedness mirroring swaps whole ToF sensors
+- [x] exp015 = exp013 + ToF pixels as channels and a shared per-frame 2D CNN over each 8x8
+  ToF frame (all-sensor view): cv_imu 0.7807, cv_full 0.8490, cv_mixed 0.8149 (+0.002 vs
+  exp013; cv_full +0.005, cv_imu unchanged as expected). Kaggle T4, training ~54 min (2.3x
+  exp013). A real but small gain for the cost; keep it as the new best, and fix the in-frame
+  mirroring below before judging ToF images further. Known gap: handedness mirroring swaps whole ToF sensors
   (tof_3 <-> tof_5) but does not flip pixels inside a frame; until the in-frame axis is checked,
   left-handed frames are seen mirrored. Kaggle T4.
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
