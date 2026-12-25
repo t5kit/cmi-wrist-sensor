@@ -79,6 +79,11 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   0.7820, cv_full 0.8566, cv_mixed 0.8193 (+0.004 vs exp015; cv_full +0.008, the IMU-only view
   is unaffected and moved by +0.001, noise). Kaggle T4, training ~54 min. The mirror fix pays
   off; with it, ToF frames add +0.013 cv_full over exp013. New best.
+- [x] Late submission of exp016 (submission notebook version 1 at aae9220): public LB 0.8445
+  (+0.006 vs exp013), private LB 0.8250 (+0.000). CV gained +0.007 over exp013; the public
+  board moved with it, the private board did not. The test sets are small, so a gain of this
+  size is within LB noise; keep trusting CV, and expect larger gains from the IMU-only view
+  (about half the hidden test set) than from more ToF work.
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
   private LB 0.8249 (CV cv_mixed 0.8125). The submission path works end to end, and LB sits a
   little above CV, so CV is a usable (slightly pessimistic) guide. The submission
