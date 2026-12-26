@@ -84,8 +84,11 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   board moved with it, the private board did not. The test sets are small, so a gain of this
   size is within LB noise; keep trusting CV, and expect larger gains from the IMU-only view
   (about half the hidden test set) than from more ToF work.
-- [ ] exp017 = exp016 with tilt (world up in the device frame) instead of the raw quaternion.
-  Kaggle T4.
+- [x] exp017 = exp016 with tilt (world up in the device frame) instead of the raw quaternion:
+  cv_imu 0.7849, cv_full 0.8574, cv_mixed 0.8212 (+0.002 vs exp016; cv_imu +0.003, cv_full
+  +0.001). Kaggle T4, training ~55 min (after ~2.5 h in the GPU queue). Small but in the
+  expected direction and the inputs are cleaner; keep it. The heading was not what holds the
+  IMU-only view back; look at the window (random crops) next.
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
   private LB 0.8249 (CV cv_mixed 0.8125). The submission path works end to end, and LB sits a
   little above CV, so CV is a usable (slightly pessimistic) guide. The submission
