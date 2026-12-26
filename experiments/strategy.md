@@ -89,8 +89,12 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   +0.001). Kaggle T4, training ~55 min (after ~2.5 h in the GPU queue). Small but in the
   expected direction and the inputs are cleaner; keep it. The heading was not what holds the
   IMU-only view back; look at the window (random crops) next.
-- [ ] exp018 = exp017 + random crops of the real samples during training (p=0.5, keep 50-100%,
-  end up to 10% early). Kaggle T4.
+- [x] exp018 = exp017 + random crops of the real samples during training (p=0.5, keep 50-100%,
+  end up to 10% early): cv_imu 0.7950, cv_full 0.8579, cv_mixed 0.8265 (+0.005 vs exp017;
+  cv_imu +0.010, cv_full +0.001). Kaggle T4, training ~60 min (after ~3 h in the GPU queue).
+  The gain is mostly on the IMU-only view, which fits the idea: the model leans less on the
+  exact start and end of the recording. Not a leak suspect: the change touches training
+  inputs only, and the size is in line with earlier augmentation gains. Keep it; new best.
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
   private LB 0.8249 (CV cv_mixed 0.8125). The submission path works end to end, and LB sits a
   little above CV, so CV is a usable (slightly pessimistic) guide. The submission
