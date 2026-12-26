@@ -132,6 +132,31 @@ Sources: [1] https://speakerdeck.com/rist/cmi-detect-behavior-with-sensor-data
 5. Subject-level post-processing: optional and off by default (competition-specific, uses
    subject grouping). Evaluate on CV folds, which are subject-grouped, so it can be simulated.
 
+## IMU-only view: findings and plan (2026-12-26)
+
+cv_imu is the weakest part (0.782 vs ~0.84 reported by top teams) and about half of the hidden
+test set is IMU-only. CPU checks on train.csv (aggregates only):
+
+- Raw quaternion channels do not mirror cleanly. After the handedness mirror, a left-vs-right
+  AUC on per-sequence means is 0.48-0.54 for acc_x/y/z and for world-up expressed in the device
+  frame (g_x/y/z, from the quaternion), but 0.64-0.78 for rot_x/y/z. The quaternion also
+  carries the heading around the vertical axis, which has no fixed meaning across recordings
+  and which the device-frame mirror cannot map. Gravity direction in the device frame (tilt)
+  mirrors cleanly.
+- Devices worn rotated 180 degrees: 2 of 81 subjects have the per-subject mean of both g_x and
+  g_y (and of acc_x and acc_y) opposite to the population (204 sequences). One sequence alone
+  is a weak signal: a both-signs-opposite rule flags 104/204 of those sequences and 911/7897
+  of the others. So a per-sequence correction at prediction time is not reliable; a
+  subject-level one needs test-time grouping (like post-processing).
+
+Candidates, in order (one change each, Kaggle T4 ~55 min each since both views are trained):
+1. Heading-free orientation: feed tilt (world-up in the device frame) instead of the raw
+   quaternion channels; keep angular velocity and linear acceleration (already device-frame).
+2. Random crop of the window end during training (top-solution augmentation not yet tried).
+3. Correct the 2 flipped-device subjects in the training data only (detected from the data at
+   subject level, never from an id list).
+4. Seed / architecture ensembles; subject-level post-processing (optional, off by default).
+
 ## Ideas backlog
 
 - Train the IMU model with extra-sensor dropout instead of a separate model
