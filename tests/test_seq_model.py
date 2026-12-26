@@ -164,11 +164,11 @@ def test_tof_frames_network_shapes():
 
 
 def test_sequence_model_trains_with_tof_frames(fake_env):
-    cfg = yaml.safe_load(resolve_config("exp015", "exp").read_text())
-    cfg["experiment"]["name"] = "exp015_tiny"
+    cfg = yaml.safe_load(resolve_config("exp017", "exp").read_text())
+    cfg["experiment"]["name"] = "exp017_tiny"
     cfg["features"]["window"] = 32
     cfg["model"]["params"].update(hidden=8, cnn_channels=4, epochs=2, batch_size=16)
-    path = fake_env / "exp015_tiny.yaml"
+    path = fake_env / "exp017_tiny.yaml"
     path.write_text(yaml.safe_dump(cfg))
     assert main(["split"]) == 0
     assert main(["preprocess", "--exp", str(path)]) == 0

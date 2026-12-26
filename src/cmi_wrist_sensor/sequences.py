@@ -70,6 +70,7 @@ def sequence_channels(
         tof_no_response=tof_no_response,
         imu_derived=features_cfg.get("imu_derived") or (),
         tof_pixels=bool(features_cfg.get("tof_pixels", False)),
+        imu_orientation=features_cfg.get("imu_orientation", "quaternion"),
         device=device,
     )
 

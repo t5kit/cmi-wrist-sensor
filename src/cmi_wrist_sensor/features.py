@@ -92,6 +92,7 @@ def channels(
     imu_derived: list[str] | tuple[str, ...] = (),
     device: dict | None = None,
     tof_pixels: bool = False,
+    imu_orientation: str = "quaternion",
 ) -> tuple[np.ndarray, list[str]]:
     """Channel matrix (time, channels) and channel names for one sequence.
 
@@ -100,8 +101,20 @@ def channels(
     `tof_pixels`, every pixel is also kept as its own channel (`<sensor>_v<k>`, pixel order
     k = 0..63 as in the data; no-response pixels become missing), for models that read each
     sensor's frame as an image.
+
+    `imu_orientation`: "quaternion" keeps the raw orientation channels; "tilt" replaces them
+    with world up in device coordinates (`tilt_x/y/z`), dropping the heading.
     """
-    blocks, names = [seq[cols.imu].to_numpy(dtype=float)], list(cols.imu)
+    if imu_orientation not in ("quaternion", "tilt"):
+        raise ValueError(f"imu_orientation must be 'quaternion' or 'tilt', not {imu_orientation!r}")
+    raw = list(cols.imu)
+    if imu_orientation == "tilt":
+        quat = list((device or {}).get("quat", []))
+        raw = [c for c in raw if c not in quat]
+    blocks, names = [seq[raw].to_numpy(dtype=float)], raw
+    if imu_orientation == "tilt" and quat and set(quat) <= set(seq.columns):
+        blocks.append(imu.tilt(seq[quat].to_numpy(dtype=float)))
+        names = names + ["tilt_x", "tilt_y", "tilt_z"]
     acc = [c for c in cols.imu if c.startswith("acc_")]
     if imu_magnitude and acc:
         blocks.append(np.linalg.norm(seq[acc].to_numpy(dtype=float), axis=1, keepdims=True))
@@ -153,6 +166,8 @@ def sequence_features(
         tof_no_response=tof_no_response,
         imu_derived=features_cfg.get("imu_derived") or (),
         device=device,
+        tof_pixels=bool(features_cfg.get("tof_pixels", False)),
+        imu_orientation=features_cfg.get("imu_orientation", "quaternion"),
     )
     feats = {"seq_len": float(len(seq))}
     feats.update(_summarize(values, names, stats, "all_"))

@@ -29,6 +29,15 @@ def rotation_matrices(q: np.ndarray) -> np.ndarray:
     )
 
 
+def tilt(q: np.ndarray) -> np.ndarray:
+    """World up (+z) in device coordinates: the orientation without the heading.
+
+    The heading (rotation about the vertical) has no fixed reference across recordings, and a
+    device-frame mirror cannot map it; the tilt mirrors like any device-frame vector.
+    """
+    return rotation_matrices(q)[:, 2, :]
+
+
 def linear_acceleration(acc: np.ndarray, q: np.ndarray, gravity: float) -> np.ndarray:
     """Acceleration in device coordinates with gravity removed."""
     g_device = rotation_matrices(q)[:, 2, :] * gravity  # R^T (0, 0, g) = g * (row 2 of R)
