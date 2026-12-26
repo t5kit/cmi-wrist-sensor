@@ -47,6 +47,12 @@ DEFAULTS = {
     "tof_frames": False,
     "tof_frame_channels": 16,
     # Training-time augmentation, per sample in each batch; a probability of 0 turns it off.
+    # Random crop of the real samples: keep a contiguous part of length L (a fraction in
+    # [aug_crop_min, 1] of the real length), ending up to aug_crop_end_shift of the real length
+    # before the true end; the kept part is re-aligned to the window end.
+    "aug_crop_prob": 0.0,
+    "aug_crop_min": 0.5,
+    "aug_crop_end_shift": 0.1,
     "aug_stretch_prob": 0.0,  # time stretch around the window end (the gesture stays last)
     "aug_stretch": 0.2,  # factor drawn from [1 - a, 1 + a]
     "aug_scale_prob": 0.0,  # per-channel amplitude scaling
@@ -256,6 +262,24 @@ def augment(x, mask, phase, y, params: dict):
     def pick(key):
         return torch.rand(b, device=dev) < float(params[key])
 
+    if params["aug_crop_prob"]:
+        sel = pick("aug_crop_prob")
+        n = mask.sum(dim=1).float()  # real samples (they sit at the window end)
+        keep = n * (
+            float(params["aug_crop_min"])
+            + torch.rand(b, device=dev) * (1 - float(params["aug_crop_min"]))
+        )
+        keep = torch.clamp(keep.round(), min=1.0)
+        room = torch.minimum(n - keep, (n * float(params["aug_crop_end_shift"])).floor())
+        shift = (torch.rand(b, device=dev) * (room + 1)).floor().clamp(min=0)
+        keep = torch.where(sel, keep, n)
+        shift = torch.where(sel, shift, torch.zeros_like(shift))
+        steps = torch.arange(t, device=dev)
+        src = (steps[None, :] - shift[:, None].long()).clamp(0, t - 1)  # (B, T)
+        x = torch.gather(x, 1, src[:, :, None].expand(b, t, c))
+        mask = steps[None, :] >= (t - keep[:, None].long())
+        if phase is not None:
+            phase = torch.gather(phase, 1, src)
     if params["aug_stretch_prob"]:
         sel = pick("aug_stretch_prob")
         a = float(params["aug_stretch"])

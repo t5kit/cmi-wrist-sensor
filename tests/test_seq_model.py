@@ -101,11 +101,11 @@ def test_stretch_by_one_is_identity():
 
 
 def test_sequence_model_trains_with_augmentation(fake_env):
-    cfg = yaml.safe_load(resolve_config("exp013", "exp").read_text())
-    cfg["experiment"]["name"] = "exp013_tiny"
+    cfg = yaml.safe_load(resolve_config("exp018", "exp").read_text())
+    cfg["experiment"]["name"] = "exp018_tiny"
     cfg["features"]["window"] = 48
     cfg["model"]["params"].update(hidden=16, cnn_channels=8, epochs=3, batch_size=16, lr=0.01)
-    path = fake_env / "exp013_tiny.yaml"
+    path = fake_env / "exp018_tiny.yaml"
     path.write_text(yaml.safe_dump(cfg))
     assert main(["split"]) == 0
     assert main(["preprocess", "--exp", str(path)]) == 0
@@ -179,3 +179,34 @@ def test_sequence_model_trains_with_tof_frames(fake_env):
 
     state = joblib.load(model)["models"]["full"]["folds"][0]
     assert len(state["tof_layout"]) > 0
+
+
+def test_random_crop_keeps_a_contiguous_part_at_the_window_end():
+    from cmi_wrist_sensor.models.seq_nn import DEFAULTS, augment
+
+    torch.manual_seed(0)
+    b, t = 6, 20
+    lengths = [20, 15, 8, 3, 20, 12]
+    mask = torch.zeros(b, t, dtype=torch.bool)
+    for i, n in enumerate(lengths):
+        mask[i, t - n :] = True
+    # Each real sample carries its own position, so the crop can be read back.
+    x = (
+        torch.arange(t, dtype=torch.float32)
+        .expand(b, t)
+        .clone()
+        .masked_fill(~mask, 0.0)[:, :, None]
+    )
+    phase = torch.where(mask, 1, -1)
+    y = torch.zeros(b, dtype=torch.long)
+    params = {**DEFAULTS, "aug_crop_prob": 1.0, "aug_crop_min": 0.5, "aug_crop_end_shift": 0.2}
+    for _ in range(30):
+        ax, am, ap = augment(x, mask, phase, y, params)
+        for i, n in enumerate(lengths):
+            kept = int(am[i].sum())
+            assert am[i, t - kept :].all() and not am[i, : t - kept].any()
+            assert max(1, round(0.5 * n) - 1) <= kept <= n
+            vals = ax[i, am[i], 0]
+            assert torch.equal(vals, torch.arange(vals[0], vals[0] + kept))  # contiguous, in order
+            assert vals[-1] >= t - 1 - int(0.2 * n)  # ends close to the true end
+            assert (ax[i, ~am[i]] == 0).all() and (ap[i, ~am[i]] == -1).all()
