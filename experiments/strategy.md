@@ -95,6 +95,10 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   The gain is mostly on the IMU-only view, which fits the idea: the model leans less on the
   exact start and end of the recording. Not a leak suspect: the change touches training
   inputs only, and the size is in line with earlier augmentation gains. Keep it; new best.
+- [x] Late submission of exp018 (submission notebook version 1 at fefc74d): public LB 0.8487
+  (+0.004 vs exp016), private LB 0.8393 (+0.014). The first clear gain on the private board,
+  and it came with the IMU-only gain in CV, as expected: the IMU-only view is where the
+  hidden test set rewards work. Next steps should keep targeting cv_imu.
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
   private LB 0.8249 (CV cv_mixed 0.8125). The submission path works end to end, and LB sits a
   little above CV, so CV is a usable (slightly pessimistic) guide. The submission
