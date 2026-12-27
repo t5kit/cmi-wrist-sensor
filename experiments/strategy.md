@@ -99,8 +99,12 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   (+0.004 vs exp016), private LB 0.8393 (+0.014). The first clear gain on the private board,
   and it came with the IMU-only gain in CV, as expected: the IMU-only view is where the
   hidden test set rewards work. Next steps should keep targeting cv_imu.
-- [ ] exp019 = exp018 with the shortest random crop at 30% of the real samples instead of 50%
-  (p=0.5 and the end shift unchanged). Kaggle T4.
+- [x] exp019 = exp018 with the shortest random crop at 30% of the real samples instead of 50%
+  (p=0.5 and the end shift unchanged): cv_imu 0.7969, cv_full 0.8577, cv_mixed 0.8273
+  (+0.001 vs exp018; cv_imu +0.002, cv_full -0.000). Kaggle T4, training ~60 min (after
+  ~1.8 h in the GPU queue). Same direction as exp018 but small, likely within run-to-run
+  noise (not measured yet). Shorter crops do not hurt; keep 0.3. The crop strength looks
+  close to saturated, so the next IMU gain should come from elsewhere.
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
   private LB 0.8249 (CV cv_mixed 0.8125). The submission path works end to end, and LB sits a
   little above CV, so CV is a usable (slightly pessimistic) guide. The submission
