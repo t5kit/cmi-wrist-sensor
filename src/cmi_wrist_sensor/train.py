@@ -74,7 +74,9 @@ def run_cv(cfg: Config, *, log: bool = True) -> dict[str, float]:
             if (order < 0).any():
                 raise ValueError("window cache does not cover every sequence; rerun preprocess")
             w = w.take(order)
-            seed = cfg.get("cv", {}).get("seed", 0)
+            # model.seed changes only the training randomness (init, batches, augmentation);
+            # the folds stay those of folds.csv. It falls back to cv.seed, as before.
+            seed = cfg["model"].get("seed", cfg.get("cv", {}).get("seed", 0))
             oof, models[view] = seq_nn.cross_validate(w, y, fold, cfg["model"], seed)
         else:
             X = load_table(cache_path(cfg, view)).reindex(seqs.index)

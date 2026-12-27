@@ -105,6 +105,9 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   ~1.8 h in the GPU queue). Same direction as exp018 but small, likely within run-to-run
   noise (not measured yet). Shorter crops do not hurt; keep 0.3. The crop strength looks
   close to saturated, so the next IMU gain should come from elsewhere.
+- [ ] exp020 = exp019 with training seed 43 (new `model.seed`; falls back to `cv.seed`, so
+  earlier runs are unchanged; folds untouched). Measures run-to-run noise, and is a second
+  member for a seed ensemble. Kaggle T4.
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
   private LB 0.8249 (CV cv_mixed 0.8125). The submission path works end to end, and LB sits a
   little above CV, so CV is a usable (slightly pessimistic) guide. The submission

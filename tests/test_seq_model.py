@@ -210,3 +210,28 @@ def test_random_crop_keeps_a_contiguous_part_at_the_window_end():
             assert torch.equal(vals, torch.arange(vals[0], vals[0] + kept))  # contiguous, in order
             assert vals[-1] >= t - 1 - int(0.2 * n)  # ends close to the true end
             assert (ax[i, ~am[i]] == 0).all() and (ap[i, ~am[i]] == -1).all()
+
+
+def test_model_seed_overrides_the_cv_seed(fake_env, monkeypatch):
+    from cmi_wrist_sensor.models import seq_nn
+
+    seen = []
+    original = seq_nn.cross_validate
+
+    def spy(w, y, fold, model_cfg, seed):
+        seen.append(seed)
+        return original(w, y, fold, model_cfg, seed)
+
+    monkeypatch.setattr(seq_nn, "cross_validate", spy)
+    cfg = yaml.safe_load(resolve_config("exp020", "exp").read_text())
+    assert cfg["model"]["seed"] == 43
+    cfg["experiment"]["name"] = "exp020_tiny"
+    cfg["features"]["window"] = 48
+    cfg["model"]["params"].update(hidden=16, cnn_channels=8, epochs=1, batch_size=16)
+    cfg["model"]["params"]["tof_frames"] = False
+    path = fake_env / "exp020_tiny.yaml"
+    path.write_text(yaml.safe_dump(cfg))
+    assert main(["split"]) == 0
+    assert main(["preprocess", "--exp", str(path)]) == 0
+    assert main(["train", "--exp", str(path), "--no-log"]) == 0
+    assert seen and set(seen) == {43}
