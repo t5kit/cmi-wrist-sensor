@@ -40,6 +40,8 @@ def _cv(X: pd.DataFrame, y: pd.Series, fold: pd.Series, cfg: Config) -> pd.Serie
 
 
 def run_cv(cfg: Config, *, log: bool = True) -> dict[str, float]:
+    if cfg.raw.get("ensemble"):
+        raise ValueError("an ensemble experiment trains nothing; train its members instead")
     t0 = time.time()
     df = load_train(cfg)
     seqs = sequence_table(df, cfg).set_index("sequence_id")

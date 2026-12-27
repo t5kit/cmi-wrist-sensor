@@ -112,6 +112,9 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   and cv_imu by about 0.002: exp019 vs exp018 (+0.001) was noise, and only gains clearly
   above ~0.002 should count. The ensemble cannot be scored in CV yet, because out-of-fold
   probabilities are not saved (only labels).
+- [ ] exp021 = seed ensemble of exp019 + exp020: no training; the predictor pools both
+  members' fold models (10 per view) and averages class probabilities. Checked on the
+  leaderboard (CPU submission notebook), since CV cannot score it yet.
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
   private LB 0.8249 (CV cv_mixed 0.8125). The submission path works end to end, and LB sits a
   little above CV, so CV is a usable (slightly pessimistic) guide. The submission

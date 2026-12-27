@@ -73,6 +73,11 @@ uv run cmi kaggle sub-status --exp exp013
 uv run cmi kaggle submit     --exp exp013   # submit that notebook version
 ```
 
+An ensemble experiment (see `configs/exp/exp021_ensemble_seeds.yaml`) lists trained experiments
+under `ensemble.members` and trains nothing itself. `cmi predict` and the submission notebook
+average the class probabilities of all the members' fold models. The members must share
+features, columns and preprocessing.
+
 `--exp` and `--paths` accept short names (`exp000`, `kaggle`) or file paths.
 Paths can also be set with `CMI_DATA_ROOT`, `CMI_PROCESSED_ROOT`, `CMI_OUTPUT_ROOT`.
 

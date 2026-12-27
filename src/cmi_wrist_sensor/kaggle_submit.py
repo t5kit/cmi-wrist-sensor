@@ -6,7 +6,8 @@
   cmi kaggle submit     --exp exp013   submit the pushed version to the competition
 
 The model is not uploaded again: the notebook reads the output of the experiment's training job
-(`cmi kaggle push`), which stays on Kaggle and private. The package travels as a base64 wheel
+(`cmi kaggle push`), which stays on Kaggle and private. For an ensemble experiment it reads the
+training job of every member and averages their probabilities. The package travels as a base64 wheel
 and the pinned libraries come from the private dependency dataset, as in the training job.
 
 A normal run answers the evaluation API on the two public test sequences (a local gateway), so a
@@ -35,6 +36,7 @@ from cmi_wrist_sensor.kaggle_job import (
     kernel_id,
     local_pins,
 )
+from cmi_wrist_sensor.predict import ensemble_members
 
 SCRIPT_NAME = "submission.py"
 
@@ -49,7 +51,7 @@ import sys
 from pathlib import Path
 
 EXP = {exp!r}
-EXP_NAME = {exp_name!r}
+MODEL_NAMES = {model_names!r}  # experiments whose trained models are used
 PINS = {pins!r}
 WHEEL_NAME = {wheel_name!r}
 WHEEL_B64 = {wheel_b64!r}
@@ -81,9 +83,12 @@ import polars as pl  # noqa: E402
 from cmi_wrist_sensor.config import load_config  # noqa: E402
 from cmi_wrist_sensor.predict import Predictor  # noqa: E402
 
-models = sorted(glob.glob(f"{{INPUT}}/**/outputs/{{EXP_NAME}}/model.joblib", recursive=True))
-if not models:
-    raise SystemExit("training job output not attached (outputs/<exp>/model.joblib not found)")
+models = []
+for name in MODEL_NAMES:
+    found = sorted(glob.glob(f"{{INPUT}}/**/outputs/{{name}}/model.joblib", recursive=True))
+    if not found:
+        raise SystemExit(f"training job output not attached (outputs/{{name}}/model.joblib)")
+    models.append(found[0])
 api = sorted(glob.glob(f"{{INPUT}}/**/kaggle_evaluation/cmi_inference_server.py", recursive=True))
 if not api:
     raise SystemExit("competition data not attached (kaggle_evaluation not found)")
@@ -92,7 +97,8 @@ sys.path.append(comp_dir)
 import kaggle_evaluation.cmi_inference_server  # noqa: E402
 
 cfg = load_config(EXP, paths="kaggle")
-predictor = Predictor(models[0], cfg.raw)
+predictor = Predictor(models, cfg.raw)
+print(f"[submission] {{len(models)}} trained model(s)")
 
 
 def predict(sequence: pl.DataFrame, demographics: pl.DataFrame) -> str:
@@ -122,6 +128,14 @@ def sub_kernel_id(cfg: Config) -> str:
     return kernel_id(cfg) + "-sub"
 
 
+def model_names(cfg: Config) -> list[str]:
+    return ensemble_members(cfg) or [cfg.experiment_name]
+
+
+def _training_kernel(experiment_name: str) -> str:
+    return kernel_id(Config({"experiment": {"name": experiment_name}}))
+
+
 def build_submission(cfg: Config, exp_arg: str, *, wheel: Path | None = None) -> Path:
     out = sub_dir(cfg)
     out.mkdir(parents=True, exist_ok=True)
@@ -129,7 +143,7 @@ def build_submission(cfg: Config, exp_arg: str, *, wheel: Path | None = None) ->
         wheel = wheel or build_wheel(Path(tmp))
         script = SCRIPT_TEMPLATE.format(
             exp=exp_arg,
-            exp_name=cfg.experiment_name,
+            model_names=model_names(cfg),
             pins=local_pins(),
             pins_file=PINS_FILE,
             wheel_name=wheel.name,
@@ -148,7 +162,7 @@ def build_submission(cfg: Config, exp_arg: str, *, wheel: Path | None = None) ->
         "enable_internet": False,
         "competition_sources": [cfg["competition"]["kaggle_slug"]],
         "dataset_sources": [deps_dataset_id()],
-        "kernel_sources": [kernel_id(cfg)],  # the training job's output holds the model
+        "kernel_sources": [_training_kernel(n) for n in model_names(cfg)],  # hold the models
     }
     (out / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     job = {"git_commit": _git("rev-parse", "--short", "HEAD")}

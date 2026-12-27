@@ -181,6 +181,8 @@ def build_wheel(out_dir: Path) -> Path:
 
 
 def build_job(cfg: Config, exp_arg: str, *, wheel: Path | None = None) -> Path:
+    if cfg.raw.get("ensemble"):
+        raise ValueError("an ensemble experiment has no training job; use `cmi kaggle sub-build`")
     if not cfg.folds_csv.exists():
         raise FileNotFoundError(f"{cfg.folds_csv} not found; run `cmi split` locally first")
     out = job_dir(cfg)

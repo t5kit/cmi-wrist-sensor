@@ -1,0 +1,10 @@
+# Seed ensemble (the only change vs exp019): average the class probabilities of exp019 (seed 42)
+# and exp020 (seed 43), which differ only in the training seed. Nothing is trained here: the
+# submission notebook reads both training jobs' models. Not scored in CV yet (out-of-fold
+# probabilities are not saved), so the leaderboard is the check.
+experiment:
+  name: exp021_ensemble_seeds
+  description: mean probabilities of exp019 and exp020 (seeds 42 and 43)
+
+ensemble:
+  members: [exp019_seq_crop_min30, exp020_seq_crop_min30_seed43]

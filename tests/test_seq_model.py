@@ -54,6 +54,14 @@ def test_sequence_model_end_to_end(tiny_exp, fake_env):
     short = seq.drop(columns=extra).iloc[:5]  # shorter than the window
     assert isinstance(predictor.predict_one(short, demo), str)
 
+    # a two-member ensemble of the same model pools the folds and predicts the same labels
+    model = cfg.experiment_dir / "model.joblib"
+    pair = Predictor([model, model], cfg.raw)
+    assert len(pair.models["imu"]["folds"]) == 2 * len(predictor.models["imu"]["folds"])
+    pd.testing.assert_frame_equal(
+        pair.predict_frame(test, demo), predictor.predict_frame(test, demo)
+    )
+
 
 def _batch(b=6, t=20, c=4, seed=0):
     g = torch.Generator().manual_seed(seed)

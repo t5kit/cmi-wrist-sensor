@@ -4,6 +4,9 @@
 demographics) in, one gesture out.
 It routes each sequence to the IMU-only model when its thermopile/ToF data are all missing.
 `run_predict` applies the same predictor to a CSV (e.g. test.csv) for local checks.
+
+An ensemble experiment (`ensemble.members` in its config) trains nothing itself: it averages the
+class probabilities of its members' sequence models, whose fold models are pooled into one bundle.
 """
 
 from __future__ import annotations
@@ -16,10 +19,46 @@ import pandas as pd
 from cmi_wrist_sensor.data import has_extra_sensors
 from cmi_wrist_sensor.features import sequence_features
 
+# What every member of an ensemble must share for their probabilities to be averaged.
+SHARED = ("features", "columns", "preprocess", "device")
+
+
+def ensemble_members(cfg) -> list[str]:
+    return list((cfg.raw.get("ensemble") or {}).get("members") or [])
+
+
+def model_paths(cfg) -> list[Path]:
+    """The model file(s) an experiment predicts with: its own, or its ensemble members'."""
+    members = ensemble_members(cfg)
+    if members:
+        return [cfg.output_root / name / "model.joblib" for name in members]
+    return [cfg.experiment_dir / "model.joblib"]
+
+
+def merge_bundles(bundles: list[dict]) -> dict:
+    """Pool the fold models of several trained sequence-model bundles (equal weight per fold)."""
+    first = bundles[0]
+    for b in bundles[1:]:
+        for key in SHARED:
+            if b.get(key) != first.get(key):
+                raise ValueError(f"ensemble members differ in {key!r}; they cannot be averaged")
+    models = {}
+    for view, model in first["models"].items():
+        parts = [b["models"][view] for b in bundles]
+        if not all(isinstance(m, dict) and m.get("kind") == "sequence" for m in parts):
+            raise ValueError("only sequence models can be ensembled")
+        for m in parts[1:]:
+            if list(m["classes"]) != list(model["classes"]) or m["names"] != model["names"]:
+                raise ValueError(f"ensemble members differ in classes or channels ({view})")
+        models[view] = {**model, "folds": [s for m in parts for s in m["folds"]]}
+    return {**first, "models": models}
+
 
 class Predictor:
-    def __init__(self, model_path: str | Path, cfg_raw: dict) -> None:
-        bundle = joblib.load(model_path)
+    def __init__(self, model_path: str | Path | list[str | Path], cfg_raw: dict) -> None:
+        paths = model_path if isinstance(model_path, list) else [model_path]
+        bundles = [joblib.load(p) for p in paths]
+        bundle = bundles[0] if len(bundles) == 1 else merge_bundles(bundles)
         self.models = bundle["models"]
         self.features_cfg = bundle["features"]
         self.c = bundle["columns"]
@@ -107,7 +146,7 @@ def run_predict(
     output: Path | None = None,
     model_path: Path | None = None,
 ) -> Path:
-    predictor = Predictor(model_path or cfg.experiment_dir / "model.joblib", cfg.raw)
+    predictor = Predictor([model_path] if model_path else model_paths(cfg), cfg.raw)
     df = pd.read_csv(input_csv or cfg.data_path("test_csv"))
     demo_path = demographics_csv or cfg.data_path("test_demographics_csv")
     demographics = pd.read_csv(demo_path) if demo_path.exists() else None
