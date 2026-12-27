@@ -1,0 +1,50 @@
+# exp018 with stronger random crops (the only change): the shortest crop keeps 30% of the
+# real samples instead of 50%. Still p=0.5, ending up to 10% of the length before the true end,
+# re-aligned to the window end. Prediction inputs are never cropped.
+experiment:
+  name: exp019_seq_crop_min30
+  description: exp018 with the shortest random crop at 30% instead of 50%
+
+preprocess:
+  mirror_left_handed: true
+
+features:
+  name: sequence_window
+  window: 128
+  gesture_phase_stats: false
+  imu_magnitude: true
+  imu_derived: [linear_acc, angular_velocity, jerk]
+  tof_pixels: true
+  imu_orientation: tilt
+
+model:
+  type: seq_cnn_gru
+  params:
+    hidden: 128
+    cnn_channels: 64
+    dropout: 0.2
+    epochs: 80
+    batch_size: 64
+    lr: 0.001
+    weight_decay: 0.01
+    warmup_epochs: 1
+    aux_phase_weight: 0.3
+    aux_orientation_weight: 0.1
+    ema: 0.0
+    tof_frames: true
+    tof_frame_channels: 16
+    aug_stretch_prob: 0.5
+    aug_stretch: 0.2
+    aug_scale_prob: 0.5
+    aug_scale: 0.1
+    aug_noise_prob: 0.5
+    aug_noise: 0.05
+    aug_mixup_prob: 0.3
+    aug_mixup_alpha: 0.4
+    aug_crop_prob: 0.5
+    aug_crop_min: 0.3
+    aug_crop_end_shift: 0.1
+    aug_sensor_drop_prob: 0.3
+
+kaggle:
+  accelerator: NvidiaTeslaT4   # needs `cmi kaggle push --gpu` (GPU quota is limited)
