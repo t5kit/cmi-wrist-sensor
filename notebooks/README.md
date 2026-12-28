@@ -9,7 +9,8 @@ The notebook is generated, not written by hand: `cmi kaggle sub-build --exp <exp
 - installs the package (embedded as a wheel) and the pinned libraries (private dependency
   dataset), exactly as the training job does;
 - loads `outputs/<exp>/model.joblib` from the attached output of the training job
-  (`cmi kaggle push`), so the model is never uploaded again;
+  (`cmi kaggle push`), so the model is never uploaded again; for an ensemble experiment
+  (`ensemble.members`) it attaches every member's training job and averages their probabilities;
 - hands `Predictor.predict_one` to `kaggle_evaluation.cmi_inference_server.CMIInferenceServer`.
 
 On a normal run it answers a local gateway on the two public test sequences; when Kaggle scores
@@ -17,7 +18,7 @@ a submission (`KAGGLE_IS_COMPETITION_RERUN`) it serves the hidden test set. No l
 the notebook.
 
 ```bash
-uv run cmi kaggle sub-push   --exp exp013
-uv run cmi kaggle sub-status --exp exp013
-uv run cmi kaggle submit     --exp exp013
+uv run cmi kaggle sub-push   --exp exp021
+uv run cmi kaggle sub-status --exp exp021
+uv run cmi kaggle submit     --exp exp021
 ```

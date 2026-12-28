@@ -68,9 +68,9 @@ answers the evaluation API on the public test sequences first, so a broken noteb
 before it is submitted:
 
 ```bash
-uv run cmi kaggle sub-push   --exp exp013   # build kaggle_jobs/<exp>_sub/ and run it once
-uv run cmi kaggle sub-status --exp exp013
-uv run cmi kaggle submit     --exp exp013   # submit that notebook version
+uv run cmi kaggle sub-push   --exp exp021   # build kaggle_jobs/<exp>_sub/ and run it once
+uv run cmi kaggle sub-status --exp exp021
+uv run cmi kaggle submit     --exp exp021   # submit that notebook version
 ```
 
 An ensemble experiment (see `configs/exp/exp021_ensemble_seeds.yaml`) lists trained experiments
@@ -105,11 +105,18 @@ configs/
 src/cmi_wrist_sensor/
   cli.py               `cmi` command
   data.py              CSV loading, sensor column groups, missing-sensor detection
-  features.py          per-sequence features (generic for wrist-worn sensors)
-  models/              model registry (`model.type`)
-  preprocess.py        train.csv -> feature caches
+  features.py          per-sequence features and channels (generic for wrist-worn sensors)
+  imu.py               orientation maths: tilt, gravity-free acceleration, angular velocity
+  handedness.py        mirror left-handed recordings into the right-handed frame
+  sequences.py         fixed-length windows for the sequence model
+  models/              model registry (`model.type`); seq_nn.py is the sequence model
+  preprocess.py        train.csv -> feature / window caches
   train.py             cross-validation and final fits
-  predict.py           Predictor (one sequence -> one gesture) for the Kaggle evaluation API
+  predict.py           Predictor (one sequence -> one gesture) for the Kaggle evaluation API,
+                       seed ensembles
+  kaggle_job.py        training jobs on Kaggle (`cmi kaggle push / status / fetch`)
+  kaggle_submit.py     submission notebook (`cmi kaggle sub-push / submit`)
+  tracking.py          experiments/results.jsonl
   evaluation/          metric and CV split (frozen)
 experiments/
   results.jsonl        one line per run
@@ -118,13 +125,47 @@ notebooks/README.md    how the offline Kaggle submission notebook is built
 tests/                 synthetic data + end-to-end tests
 ```
 
-## Baseline
+## Results
 
-`exp000_stats_hgb`: summary statistics (mean / std / min / max / first / last) of every channel over
-the whole sequence, with ToF pixels reduced to per-sensor mean and minimum distance, and a
-histogram gradient boosting classifier per view. The phase labels (`behavior`, `phase`) exist only
-in train.csv, so no feature may depend on them (`columns.train_only` in `configs/base.yaml`).
-It is a pipeline check, not a competitive model.
+All scores use the frozen 5-fold, subject-grouped CV above; LB scores are late submissions
+(the competition had ended). The table lists milestones; every run in between is in
+`experiments/results.jsonl`, its config in `configs/exp/`, and the reasoning in
+`experiments/strategy.md`.
+
+| experiment | change | cv_imu | cv_full | cv_mixed | public LB | private LB |
+|---|---|---|---|---|---|---|
+| exp000 | baseline: per-channel summary statistics + gradient boosting | 0.670 | 0.756 | 0.713 | | |
+| exp002 | + left-handed mirror, gravity-free acceleration, angular velocity | 0.703 | 0.770 | 0.737 | | |
+| exp010 | sequence model (CNN + BiGRU + attention) on the last 128 samples | 0.770 | 0.824 | 0.797 | | |
+| exp013 | + augmentation, 80 epochs, sensor dropout | 0.781 | 0.844 | 0.813 | 0.8389 | 0.8249 |
+| exp016 | + ToF as 8x8 frames (small 2D CNN), mirror within the frames | 0.782 | 0.857 | 0.819 | 0.8445 | 0.8250 |
+| exp017 | tilt (world up in device frame) instead of the raw quaternion | 0.785 | 0.857 | 0.821 | | |
+| exp018 | + random crops of the recording during training | 0.795 | 0.858 | 0.827 | 0.8487 | 0.8393 |
+| exp019 | shortest crop 30% (the base for what follows) | 0.797 | 0.858 | 0.827 | | |
+| **exp021** | **mean of exp019 and the same model with another seed** | | | | **0.8519** | **0.8425** |
+
+What did not help (within run-to-run noise): weight EMA (exp014), four seeds instead of two
+(exp024), random rotations of the device frame (exp025). Retraining exp019 with only the seed
+changed (exp020, exp022, exp023) moves cv_mixed by about 0.003 and cv_full by about 0.007, so
+smaller single-run differences are noise. The ensembles are not scored in CV: out-of-fold
+probabilities are not saved.
+
+To reproduce the best submission (after `cmi download` and `cmi split`; training runs on a
+Kaggle T4 GPU, about an hour per model):
+
+```bash
+uv run cmi kaggle deps --exp exp019
+uv run cmi kaggle push --exp exp019 --gpu     # then status / fetch, likewise for exp020
+uv run cmi kaggle push --exp exp020 --gpu
+uv run cmi kaggle sub-push --exp exp021        # the ensemble reads both training jobs' models
+uv run cmi kaggle submit   --exp exp021
+```
+
+`exp000_stats_hgb` remains the pipeline check: summary statistics (mean / std / min / max /
+first / last) of every channel, ToF pixels reduced to per-sensor mean and minimum distance, and a
+histogram gradient boosting classifier per view. The phase labels (`behavior`, `phase`) exist
+only in train.csv, so no input may depend on them (`columns.train_only` in `configs/base.yaml`);
+the sequence model uses them only as an auxiliary training target.
 
 ## License
 
