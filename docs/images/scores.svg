@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-label="Line chart of CV and private leaderboard scores by milestone" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
+<title>Line chart of CV and private leaderboard scores by milestone</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#666666"/></marker></defs>
+<rect width="1200" height="600" rx="16" fill="#ffffff"/>
+<text x="40" y="52" font-size="24" fill="#191919" font-weight="700" text-anchor="start">Scores by milestone</text>
+<text x="40" y="80" font-size="15" fill="#666666" font-weight="400" text-anchor="start">Competition metric (mean of binary and macro F1). CV: 5 folds grouped by subject. LB: late submissions.</text>
+<line x1="90" y1="470.0" x2="1010" y2="470.0" stroke="#e7e7e7"/>
+<text x="78" y="475.0" font-size="13" fill="#666666" font-weight="400" text-anchor="end">0.65</text>
+<line x1="90" y1="390.5" x2="1010" y2="390.5" stroke="#e7e7e7"/>
+<text x="78" y="395.45454545454555" font-size="13" fill="#666666" font-weight="400" text-anchor="end">0.70</text>
+<line x1="90" y1="310.9" x2="1010" y2="310.9" stroke="#e7e7e7"/>
+<text x="78" y="315.90909090909093" font-size="13" fill="#666666" font-weight="400" text-anchor="end">0.75</text>
+<line x1="90" y1="231.4" x2="1010" y2="231.4" stroke="#e7e7e7"/>
+<text x="78" y="236.36363636363632" font-size="13" fill="#666666" font-weight="400" text-anchor="end">0.80</text>
+<line x1="90" y1="151.8" x2="1010" y2="151.8" stroke="#e7e7e7"/>
+<text x="78" y="156.81818181818187" font-size="13" fill="#666666" font-weight="400" text-anchor="end">0.85</text>
+<line x1="90" y1="470" x2="1010" y2="470" stroke="#c2c2c2"/>
+<text x="90.0" y="494" font-size="13" fill="#191919" font-weight="600" text-anchor="middle">exp000</text>
+<text x="90.0" y="514" font-size="12" fill="#666666" font-weight="400" text-anchor="middle">baseline</text>
+<text x="90.0" y="529" font-size="12" fill="#666666" font-weight="400" text-anchor="middle">statistics + GBDT</text>
+<text x="205.0" y="494" font-size="13" fill="#191919" font-weight="600" text-anchor="middle">exp002</text>
+<text x="205.0" y="514" font-size="12" fill="#666666" font-weight="400" text-anchor="middle">IMU physics</text>
+<text x="205.0" y="529" font-size="12" fill="#666666" font-weight="400" text-anchor="middle">mirror</text>
+<text x="320.0" y="494" font-size="13" fill="#191919" font-weight="600" text-anchor="middle">exp010</text>
+<text x="320.0" y="514" font-size="12" fill="#666666" font-weight="400" text-anchor="middle">sequence model</text>
+<text x="435.0" y="494" font-size="13" fill="#191919" font-weight="600" text-anchor="middle">exp013</text>
+<text x="435.0" y="514" font-size="12" fill="#666666" font-weight="400" text-anchor="middle">augmentation</text>
+<text x="435.0" y="529" font-size="12" fill="#666666" font-weight="400" text-anchor="middle">dropout</text>
+<text x="550.0" y="494" font-size="13" fill="#191919" font-weight="600" text-anchor="middle">exp016</text>
+<text x="550.0" y="514" font-size="12" fill="#666666" font-weight="400" text-anchor="middle">ToF frames</text>
+<text x="665.0" y="494" font-size="13" fill="#191919" font-weight="600" text-anchor="middle">exp017</text>
+<text x="665.0" y="514" font-size="12" fill="#666666" font-weight="400" text-anchor="middle">tilt</text>
+<text x="780.0" y="494" font-size="13" fill="#191919" font-weight="600" text-anchor="middle">exp018</text>
+<text x="780.0" y="514" font-size="12" fill="#666666" font-weight="400" text-anchor="middle">random crops</text>
+<text x="895.0" y="494" font-size="13" fill="#191919" font-weight="600" text-anchor="middle">exp019</text>
+<text x="895.0" y="514" font-size="12" fill="#666666" font-weight="400" text-anchor="middle">shorter crops</text>
+<text x="1010.0" y="494" font-size="13" fill="#191919" font-weight="600" text-anchor="middle">exp021</text>
+<text x="1010.0" y="514" font-size="12" fill="#666666" font-weight="400" text-anchor="middle">2-seed ensemble</text>
+<polyline points="90.0,370.4 205.0,332.1 320.0,236.1 435.0,211.5 550.0,200.7 665.0,197.6 780.0,189.2 895.0,187.9" fill="none" stroke="#257de0" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="90.0" cy="370.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="205.0" cy="332.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="320.0" cy="236.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="435.0" cy="211.5" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="550.0" cy="200.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="665.0" cy="197.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="780.0" cy="189.2" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="895.0" cy="187.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="90.0,438.8 205.0,385.2 320.0,278.9 435.0,261.1 550.0,260.0 665.0,255.4 780.0,239.3 895.0,236.3" fill="none" stroke="#f47230" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="90.0" cy="438.8" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="205.0" cy="385.2" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="320.0" cy="278.9" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="435.0" cy="261.1" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="550.0" cy="260.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="665.0" cy="255.4" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="780.0" cy="239.3" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="895.0" cy="236.3" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<polyline points="90.0,302.0 205.0,279.1 320.0,193.5 435.0,161.8 550.0,141.3 665.0,140.0 780.0,139.2 895.0,139.6" fill="none" stroke="#00b894" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="90.0" cy="302.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<circle cx="205.0" cy="279.1" r="5" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<circle cx="320.0" cy="193.5" r="5" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<circle cx="435.0" cy="161.8" r="5" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<circle cx="550.0" cy="141.3" r="5" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<circle cx="665.0" cy="140.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<circle cx="780.0" cy="139.2" r="5" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<circle cx="895.0" cy="139.6" r="5" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<polyline points="435.0,191.8 550.0,191.6 780.0,168.8 1010.0,163.7" fill="none" stroke="#f2a600" stroke-width="2" stroke-dasharray="6 5"/>
+<circle cx="435.0" cy="191.8" r="5" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<circle cx="550.0" cy="191.6" r="5" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<circle cx="780.0" cy="168.8" r="5" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<circle cx="1010.0" cy="163.7" r="5" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<circle cx="915.0" cy="188.9" r="4" fill="#257de0"/>
+<text x="925.0" y="193.93181818181813" font-size="13.5" fill="#191919" font-weight="600" text-anchor="start">cv_mixed 0.827</text>
+<circle cx="915.0" cy="237.3" r="4" fill="#f47230"/>
+<text x="925.0" y="242.29545454545448" font-size="13.5" fill="#191919" font-weight="600" text-anchor="start">cv_imu 0.797</text>
+<circle cx="915.0" cy="120.6" r="4" fill="#00b894"/>
+<text x="925.0" y="125.56818181818176" font-size="13.5" fill="#191919" font-weight="600" text-anchor="start">cv_full 0.858</text>
+<circle cx="1030.0" cy="144.7" r="4" fill="#f2a600"/>
+<text x="1040.0" y="149.74999999999994" font-size="13.5" fill="#191919" font-weight="600" text-anchor="start">private LB 0.8425</text>
+<line x1="90" y1="104" x2="116" y2="104" stroke="#257de0" stroke-width="2.5"/>
+<text x="124" y="109" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">cv_mixed</text>
+<line x1="214" y1="104" x2="240" y2="104" stroke="#f47230" stroke-width="2.5"/>
+<text x="248" y="109" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">cv_imu</text>
+<line x1="322" y1="104" x2="348" y2="104" stroke="#00b894" stroke-width="2.5"/>
+<text x="356" y="109" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">cv_full</text>
+<line x1="438" y1="104" x2="464" y2="104" stroke="#f2a600" stroke-width="2.5" stroke-dasharray="6 5"/>
+<text x="472" y="109" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">private LB</text>
+<text x="40" y="578" font-size="13" fill="#666666" font-weight="400" text-anchor="start">Seed-only retraining of exp019 moves cv_mixed by about 0.003. Ensembles have no CV score (out-of-fold probabilities are not saved).</text>
+</svg>

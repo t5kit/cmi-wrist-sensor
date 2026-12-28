@@ -1,5 +1,7 @@
 # cmi-wrist-sensor
 
+![cmi-wrist-sensor: gesture classification from a wrist-worn multi-sensor device](docs/images/banner.svg)
+
 Gesture classification from a wrist-worn multi-sensor device (IMU + thermopiles + time-of-flight),
 built for the Kaggle competition
 [CMI - Detect Behavior with Sensor Data](https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data):
@@ -12,6 +14,8 @@ The pipeline is written to be reusable for wearable time-series classification i
 - **robust to missing sensors**: a separate IMU-only model is used automatically whenever the
   extra sensors are absent (half of the competition's hidden test set is IMU-only)
 - one command per step, every experiment a YAML file, every run logged
+
+![Pipeline: preprocess, cross-validate, then route each test sequence to the IMU-only or the all-sensor model](docs/images/pipeline.svg)
 
 > This repository was created in connection with participation in the Kaggle competition
 > "CMI 2025 Detect Behavior with Sensor Data Challenge". It is not affiliated with or endorsed by
@@ -95,6 +99,23 @@ over gestures with all non-BFRB gestures collapsed into one class (`src/cmi_wris
 | `cv_full` | all-sensor model on sequences that have thermopile/ToF data |
 | `cv_mixed` | mean of the two: the hidden-test setting (half IMU-only) |
 
+## Model
+
+The main model (`seq_cnn_gru`, `src/cmi_wrist_sensor/models/seq_nn.py`) reads the last 128
+samples of a sequence. IMU channels and, in the all-sensor view, thermopile and ToF channels go
+through their own residual CNN branches; ToF pixels are first read as 8x8 frames by a small
+shared 2D CNN. A bidirectional GRU and attention pooling over the real (unpadded) samples feed
+the gesture head. Two auxiliary heads learn from labels that exist only in train.csv (the
+per-sample phase and the body orientation); they shape training and are not needed at
+prediction time.
+
+![Sequence model: IMU and thermopile/ToF CNN branches, BiGRU, attention pooling, three heads](docs/images/model.svg)
+
+Augmentation happens on training batches only, so predictions always see the plain window.
+Random crops did the most for the IMU-only view (see Results).
+
+![Schematic of the training-time augmentations: crop, stretch, scale and noise, mixup, sensor dropout](docs/images/augmentation.svg)
+
 ## Layout
 
 ```
@@ -122,6 +143,7 @@ experiments/
   results.jsonl        one line per run
   strategy.md          plan, decisions, what worked and what did not
 notebooks/README.md    how the offline Kaggle submission notebook is built
+docs/make_figures.py   draws the figures in docs/images/ (diagrams and aggregate scores only)
 tests/                 synthetic data + end-to-end tests
 ```
 
@@ -131,6 +153,8 @@ All scores use the frozen 5-fold, subject-grouped CV above; LB scores are late s
 (the competition had ended). The table lists milestones; every run in between is in
 `experiments/results.jsonl`, its config in `configs/exp/`, and the reasoning in
 `experiments/strategy.md`.
+
+![Line chart of cv_imu, cv_full, cv_mixed and private LB by milestone](docs/images/scores.svg)
 
 | experiment | change | cv_imu | cv_full | cv_mixed | public LB | private LB |
 |---|---|---|---|---|---|---|

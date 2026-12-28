@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-label="Pipeline: preprocess, train with CV, predict with sensor routing" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
+<title>Pipeline: preprocess, train with CV, predict with sensor routing</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#666666"/></marker></defs>
+<rect width="1200" height="640" rx="16" fill="#ffffff"/>
+<text x="40" y="52" font-size="24" fill="#191919" font-weight="700" text-anchor="start">How the pipeline fits together</text>
+<text x="40" y="80" font-size="15" fill="#666666" font-weight="400" text-anchor="start">Every step is one cmi command; it runs locally or as a private Kaggle job.</text>
+<text x="40" y="124" font-size="13" fill="#666666" font-weight="700" text-anchor="start">TRAINING</text>
+<rect x="40" y="140" width="220" height="120" rx="10" fill="#f2f2f2" stroke="#8a8a8a" stroke-width="1.5"/>
+<rect x="40" y="150" width="4" height="100" rx="2" fill="#8a8a8a"/>
+<text x="58" y="168" font-size="16" fill="#191919" font-weight="600" text-anchor="start">train.csv</text>
+<text x="58" y="190.4" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">+ demographics</text>
+<text x="58" y="208.625" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">(stays on Kaggle /</text>
+<text x="58" y="226.85000000000002" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">this machine)</text>
+<rect x="300" y="140" width="260" height="120" rx="10" fill="#f2f2f2" stroke="#8a8a8a" stroke-width="1.5"/>
+<rect x="300" y="150" width="4" height="100" rx="2" fill="#8a8a8a"/>
+<text x="318" y="168" font-size="16" fill="#191919" font-weight="600" text-anchor="start">cmi preprocess</text>
+<text x="318" y="190.4" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">mirror left-handed recordings</text>
+<text x="318" y="208.625" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">last 128 samples per sequence</text>
+<text x="318" y="226.85000000000002" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">two views: IMU only / all</text>
+<rect x="600" y="140" width="270" height="120" rx="10" fill="#f2f2f2" stroke="#8a8a8a" stroke-width="1.5"/>
+<rect x="600" y="150" width="4" height="100" rx="2" fill="#8a8a8a"/>
+<text x="618" y="168" font-size="16" fill="#191919" font-weight="600" text-anchor="start">cmi train</text>
+<text x="618" y="190.4" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">5-fold CV, grouped by subject</text>
+<text x="618" y="208.625" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">one model per fold and view</text>
+<text x="618" y="226.85000000000002" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">-&gt; cv_imu, cv_full, cv_mixed</text>
+<rect x="910" y="140" width="250" height="120" rx="10" fill="#e5f7f2" stroke="#00b894" stroke-width="1.5"/>
+<rect x="910" y="150" width="4" height="100" rx="2" fill="#00b894"/>
+<text x="928" y="168" font-size="16" fill="#191919" font-weight="600" text-anchor="start">model.joblib</text>
+<text x="928" y="190.4" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">IMU-only model</text>
+<text x="928" y="208.625" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">all-sensor model</text>
+<text x="928" y="226.85000000000002" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">(5 fold models each)</text>
+<line x1="260" y1="200" x2="298" y2="200" stroke="#666666" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="560" y1="200" x2="598" y2="200" stroke="#666666" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="870" y1="200" x2="908" y2="200" stroke="#666666" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="40" y="344" font-size="13" fill="#666666" font-weight="700" text-anchor="start">PREDICTION (the evaluation API sends one sequence at a time)</text>
+<rect x="40" y="360" width="220" height="110" rx="10" fill="#f2f2f2" stroke="#8a8a8a" stroke-width="1.5"/>
+<rect x="40" y="370" width="4" height="90" rx="2" fill="#8a8a8a"/>
+<text x="58" y="388" font-size="16" fill="#191919" font-weight="600" text-anchor="start">one sequence</text>
+<text x="58" y="410.4" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">+ the subject&#x27;s</text>
+<text x="58" y="428.625" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">demographics</text>
+<rect x="300" y="360" width="220" height="110" rx="10" fill="#f2f2f2" stroke="#8a8a8a" stroke-width="1.5"/>
+<rect x="300" y="370" width="4" height="90" rx="2" fill="#8a8a8a"/>
+<text x="318" y="388" font-size="16" fill="#191919" font-weight="600" text-anchor="start">mirror</text>
+<text x="318" y="410.4" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">left-handed -&gt; right-</text>
+<text x="318" y="428.625" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">handed frame</text>
+<polygon points="640,353 732,415 640,477 548,415" fill="#ffffff" stroke="#666666" stroke-width="1.5"/>
+<text x="640" y="409.0" font-size="13.5" fill="#191919" font-weight="400" text-anchor="middle">thermopile / ToF</text>
+<text x="640" y="427.225" font-size="13.5" fill="#191919" font-weight="400" text-anchor="middle">values present?</text>
+<rect x="790" y="290" width="190" height="96" rx="10" fill="#fef0e8" stroke="#f47230" stroke-width="1.5"/>
+<rect x="790" y="300" width="4" height="76" rx="2" fill="#f47230"/>
+<text x="808" y="318" font-size="16" fill="#191919" font-weight="600" text-anchor="start">all-sensor model</text>
+<text x="808" y="340.4" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">IMU + thermopile + ToF</text>
+<rect x="790" y="444" width="190" height="96" rx="10" fill="#eaf3fd" stroke="#257de0" stroke-width="1.5"/>
+<rect x="790" y="454" width="4" height="76" rx="2" fill="#257de0"/>
+<text x="808" y="472" font-size="16" fill="#191919" font-weight="600" text-anchor="start">IMU-only model</text>
+<text x="808" y="494.4" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">half of the hidden</text>
+<text x="808" y="512.625" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">test set</text>
+<rect x="1020" y="360" width="150" height="110" rx="10" fill="#e5f7f2" stroke="#00b894" stroke-width="1.5"/>
+<rect x="1020" y="370" width="4" height="90" rx="2" fill="#00b894"/>
+<text x="1038" y="388" font-size="16" fill="#191919" font-weight="600" text-anchor="start">gesture</text>
+<text x="1038" y="410.4" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">mean of the fold</text>
+<text x="1038" y="428.625" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start">probabilities</text>
+<line x1="260" y1="415" x2="298" y2="415" stroke="#666666" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="520" y1="415" x2="546" y2="415" stroke="#666666" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M640,353 L640,338 L788,338" fill="none" stroke="#666666" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="650" y="328" font-size="13" fill="#666666" font-weight="400" text-anchor="start">yes</text>
+<path d="M640,477 L640,492 L788,492" fill="none" stroke="#666666" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="650" y="510" font-size="13" fill="#666666" font-weight="400" text-anchor="start">no / missing</text>
+<path d="M980,338 L1000,338 L1000,401 L1018,401" fill="none" stroke="#666666" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M980,492 L1000,492 L1000,429 L1018,429" fill="none" stroke="#666666" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="1095" y1="260" x2="1095" y2="356" stroke="#666666" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="1105" y="308" font-size="12.5" fill="#666666" font-weight="400" text-anchor="start">loaded by</text>
+<text x="1105" y="324" font-size="12.5" fill="#666666" font-weight="400" text-anchor="start">Predictor</text>
+<text x="40" y="600.0" font-size="13.5" fill="#666666" font-weight="400" text-anchor="start" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'>Kaggle jobs: cmi kaggle push / status / fetch (training),  sub-push / submit (the submission notebook)</text>
+</svg>

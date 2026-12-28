@@ -34,6 +34,8 @@ outputs/
 *.ckpt
 *.onnx
 *.png
+# the one PNG allowed: a drawn image, not data (docs/make_figures.py)
+!docs/images/social-preview.png
 
 # Working folders for Kaggle jobs (contain account names)
 kaggle_jobs/
