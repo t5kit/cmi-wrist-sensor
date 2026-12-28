@@ -1,0 +1,14 @@
+# Seed ensemble of four (the only change vs exp021): average the class probabilities of exp019,
+# exp020, exp022 and exp023 (training seeds 42-45, otherwise identical). Nothing is trained
+# here: the submission notebook reads the four training jobs' models. Checked on the
+# leaderboard, since CV cannot score an ensemble yet.
+experiment:
+  name: exp024_ensemble_4seeds
+  description: mean probabilities of exp019, exp020, exp022, exp023 (seeds 42-45)
+
+ensemble:
+  members:
+    - exp019_seq_crop_min30
+    - exp020_seq_crop_min30_seed43
+    - exp022_seq_crop_min30_seed44
+    - exp023_seq_crop_min30_seed45

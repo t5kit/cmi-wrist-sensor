@@ -119,8 +119,14 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   submitted; exp019 and exp020 alone were not submitted). Small, but both boards agree and
   it costs no training, only CPU time at prediction. Keep ensembling; more seeds are likely
   worth a little more, with diminishing returns.
-- [ ] exp022 / exp023 = exp019 with training seeds 44 / 45 (members for a 4-seed ensemble,
-  exp024). Kaggle T4, pushed together.
+- [x] exp022 / exp023 = exp019 with training seeds 44 / 45 (members for a 4-seed ensemble,
+  exp024). Kaggle T4, pushed together, ~60 min each. exp022: cv_imu 0.7966, cv_full 0.8614,
+  cv_mixed 0.8290. exp023: cv_imu 0.7980, cv_full 0.8547, cv_mixed 0.8264. Over the four
+  seeds (42-45) the spread (max - min) is cv_imu 0.003, cv_full 0.007, cv_mixed 0.003: the
+  seed noise is larger than the two-seed estimate, mostly on the full view. Treat single-run
+  differences below ~0.003 in cv_mixed (and ~0.007 in cv_full) as noise.
+- [ ] exp024 = seed ensemble of exp019, exp020, exp022, exp023 (40 fold models per view).
+  Leaderboard check (CPU submission notebook).
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
   private LB 0.8249 (CV cv_mixed 0.8125). The submission path works end to end, and LB sits a
   little above CV, so CV is a usable (slightly pessimistic) guide. The submission
