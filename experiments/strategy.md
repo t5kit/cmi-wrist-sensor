@@ -119,6 +119,8 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   submitted; exp019 and exp020 alone were not submitted). Small, but both boards agree and
   it costs no training, only CPU time at prediction. Keep ensembling; more seeds are likely
   worth a little more, with diminishing returns.
+- [ ] exp022 / exp023 = exp019 with training seeds 44 / 45 (members for a 4-seed ensemble,
+  exp024). Kaggle T4, pushed together.
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
   private LB 0.8249 (CV cv_mixed 0.8125). The submission path works end to end, and LB sits a
   little above CV, so CV is a usable (slightly pessimistic) guide. The submission
