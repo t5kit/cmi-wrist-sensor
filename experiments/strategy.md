@@ -132,10 +132,14 @@ Plan, decisions, and what worked / did not. Aggregate numbers only: no subject o
   one model (still far inside the time limit). Stop adding seeds: the remaining error is not
   variance between runs. Either ensemble is fine as the final submission; exp021 holds the
   best LB.
-- [ ] exp025 = exp019 + random device-frame rotations during training (p=0.5, up to 15
+- [x] exp025 = exp019 + random device-frame rotations during training (p=0.5, up to 15
   degrees about a random axis; every acc/tilt/lin_acc/ang_vel/jerk vector of a sample turned
   together, norms unchanged). Targets the IMU-only view: the device sits a little differently
   on each wrist. Compare with the seed spread of exp019/020/022/023 (cv_imu 0.7953-0.7980).
+  Result: cv_imu 0.7982, cv_full 0.8566, cv_mixed 0.8274 (seed means: 0.7967 / 0.8578 /
+  0.8273). Kaggle T4, ~58 min. Within the seed spread on every view: no measurable effect.
+  Not kept (exp019 stays the base). Mounting differences seem small already, or the tilt
+  input and the mirror cover them.
 - [x] First late submission (exp013, notebook version 2 at 3abac45): public LB 0.8389,
   private LB 0.8249 (CV cv_mixed 0.8125). The submission path works end to end, and LB sits a
   little above CV, so CV is a usable (slightly pessimistic) guide. The submission
