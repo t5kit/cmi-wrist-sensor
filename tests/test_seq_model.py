@@ -109,11 +109,11 @@ def test_stretch_by_one_is_identity():
 
 
 def test_sequence_model_trains_with_augmentation(fake_env):
-    cfg = yaml.safe_load(resolve_config("exp018", "exp").read_text())
-    cfg["experiment"]["name"] = "exp018_tiny"
+    cfg = yaml.safe_load(resolve_config("exp025", "exp").read_text())
+    cfg["experiment"]["name"] = "exp025_tiny"
     cfg["features"]["window"] = 48
     cfg["model"]["params"].update(hidden=16, cnn_channels=8, epochs=3, batch_size=16, lr=0.01)
-    path = fake_env / "exp018_tiny.yaml"
+    path = fake_env / "exp025_tiny.yaml"
     path.write_text(yaml.safe_dump(cfg))
     assert main(["split"]) == 0
     assert main(["preprocess", "--exp", str(path)]) == 0
@@ -243,3 +243,36 @@ def test_model_seed_overrides_the_cv_seed(fake_env, monkeypatch):
     assert main(["preprocess", "--exp", str(path)]) == 0
     assert main(["train", "--exp", str(path), "--no-log"]) == 0
     assert seen and set(seen) == {43}
+
+
+def test_vector_groups_skip_quaternions():
+    from cmi_wrist_sensor.models.seq_nn import vector_groups
+
+    names = ["acc_x", "acc_y", "acc_z", "rot_w", "rot_x", "rot_y", "rot_z", "acc_mag", "tilt_x"]
+    names += ["tilt_y", "tilt_z", "thm_1"]
+    assert vector_groups(names) == [[0, 1, 2], [8, 9, 10]]
+
+
+def test_rotate_vectors_keeps_norms_and_padding():
+    from cmi_wrist_sensor.models.seq_nn import random_rotations, rotate_vectors
+
+    torch.manual_seed(0)
+    rot = random_rotations(50, 15.0)
+    assert torch.allclose(rot @ rot.transpose(1, 2), torch.eye(3).expand(50, 3, 3), atol=1e-5)
+    angle = torch.arccos(((rot.diagonal(dim1=1, dim2=2).sum(1) - 1) / 2).clamp(-1, 1))
+    assert float(angle.max()) <= np.radians(15.0) + 1e-4
+
+    x, mask, _, _ = _batch(c=7)
+    mean = np.array([1.0, -2.0, 0.5, 3.0, 0.0, 0.0, 0.0], dtype=np.float32)
+    std = np.array([2.0, 1.0, 0.5, 1.0, 1.0, 1.0, 1.0], dtype=np.float32)
+    groups = [[0, 1, 2], [4, 5, 6]]
+    out = rotate_vectors(x, mask, groups, mean, std, prob=1.0, max_deg=30.0)
+    for idx in groups:
+        m, s = torch.tensor(mean[idx]), torch.tensor(std[idx])
+        before = (x[:, :, idx] * s + m)[mask].norm(dim=-1)
+        after = (out[:, :, idx] * s + m)[mask].norm(dim=-1)
+        assert torch.allclose(before, after, atol=1e-4)
+    assert torch.equal(out[:, :, 3], x[:, :, 3])  # not a vector channel
+    assert not out[~mask].any()
+    assert not torch.equal(out, x)
+    assert torch.equal(rotate_vectors(x, mask, groups, mean, std, prob=0.0, max_deg=30.0), x)

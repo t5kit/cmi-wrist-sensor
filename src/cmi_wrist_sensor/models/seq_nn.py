@@ -15,6 +15,9 @@ the out-of-fold score. No epoch is selected on validation data (the last epoch, 
 used), so the CV score is not tuned on the folds it reports.
 
 Augmentation (`aug_*` params, off by default) is applied to training batches only.
+`aug_rotate_*` turns every device-frame vector of a sample (acc, tilt, linear acceleration,
+angular velocity, jerk) by one small random rotation: the device sitting a little differently
+on the wrist.
 """
 
 from __future__ import annotations
@@ -64,6 +67,8 @@ DEFAULTS = {
     # All-sensor view only: blank the whole thermopile/ToF input of a sample (as if those
     # sensors were missing), so the model cannot lean on them alone.
     "aug_sensor_drop_prob": 0.0,
+    "aug_rotate_prob": 0.0,
+    "aug_rotate_deg": 15.0,
 }
 
 
@@ -344,6 +349,58 @@ def drop_sensors(x_extra, prob: float):
     return x_extra * keep[:, None, None].to(x_extra.dtype)
 
 
+def vector_groups(names: list[str]) -> list[list[int]]:
+    """Positions of the device-frame 3-vectors: every `<base>_x/_y/_z` triple.
+
+    A quaternion (`<base>_w` present too) is not a vector and is left out.
+    """
+    pos = {n: i for i, n in enumerate(names)}
+    groups = []
+    for n in names:
+        if not n.endswith("_x"):
+            continue
+        base = n[:-2]
+        axes = [f"{base}_{a}" for a in "xyz"]
+        if all(a in pos for a in axes) and f"{base}_w" not in pos:
+            groups.append([pos[a] for a in axes])
+    return groups
+
+
+def random_rotations(b: int, max_deg: float, device=None):
+    """(b, 3, 3) rotations about uniform random axes by angles uniform in [-max_deg, max_deg]."""
+    torch = _torch()
+    axis = torch.randn(b, 3, device=device)
+    axis = axis / axis.norm(dim=1, keepdim=True).clamp(min=1e-8)
+    angle = (torch.rand(b, device=device) * 2 - 1) * math.radians(max_deg)
+    k = torch.zeros(b, 3, 3, device=device)
+    k[:, 0, 1], k[:, 0, 2], k[:, 1, 2] = -axis[:, 2], axis[:, 1], -axis[:, 0]
+    k = k - k.transpose(1, 2)  # skew-symmetric cross-product matrix of the axis
+    s, c = angle.sin()[:, None, None], angle.cos()[:, None, None]
+    return torch.eye(3, device=device) + s * k + (1 - c) * (k @ k)  # Rodrigues
+
+
+def rotate_vectors(x, mask, groups, mean, std, prob: float, max_deg: float):
+    """Rotate the device-frame vectors of each sample (probability `prob`) by one rotation.
+
+    x is normalized, so each vector is un-normalized, rotated and normalized again. Norms are
+    unchanged; padding stays 0.
+    """
+    torch = _torch()
+    if not groups or prob <= 0:
+        return x
+    b = x.shape[0]
+    rot = random_rotations(b, max_deg, x.device)
+    keep = torch.rand(b, device=x.device) >= prob
+    rot = torch.where(keep[:, None, None], torch.eye(3, device=x.device).expand(b, 3, 3), rot)
+    out = x.clone()
+    for idx in groups:
+        m = torch.as_tensor(mean[idx], device=x.device, dtype=x.dtype)
+        sd = torch.as_tensor(std[idx], device=x.device, dtype=x.dtype)
+        raw = x[:, :, idx] * sd + m
+        out[:, :, idx] = (raw @ rot.transpose(1, 2) - m) / sd
+    return out.masked_fill(~mask[:, :, None], 0.0)
+
+
 def _uses_augmentation(params: dict) -> bool:
     return any(float(params.get(k, 0.0)) > 0 for k in DEFAULTS if k.endswith("_prob"))
 
@@ -393,6 +450,8 @@ def train_one(
     or_t = None if orient is None else torch.from_numpy(orient.astype(np.int64))
     ce, bce = torch.nn.CrossEntropyLoss(), torch.nn.BCEWithLogitsLoss(reduction="none")
     augmenting = _uses_augmentation(params)
+    rot_groups = vector_groups([train.names[i] for i in imu_idx])
+    imu_mean, imu_std = mean[imu_idx], std[imu_idx]
     for _ in range(epochs):
         net.train()
         order = rng.permutation(data.n)
@@ -404,6 +463,16 @@ def train_one(
             xi, xe = data.imu[idx].to(dev), data.extra[idx].to(dev)
             yb = y_t[idx].to(dev)
             pb = None if ph_t is None else ph_t[idx].to(dev)
+            if params["aug_rotate_prob"]:
+                xi = rotate_vectors(
+                    xi,
+                    m,
+                    rot_groups,
+                    imu_mean,
+                    imu_std,
+                    float(params["aug_rotate_prob"]),
+                    float(params["aug_rotate_deg"]),
+                )
             if augmenting:
                 xb, m, pb = augment(torch.cat([xi, xe], dim=2), m, pb, yb, params)
                 xi, xe = xb[:, :, : xi.shape[2]], xb[:, :, xi.shape[2] :]
